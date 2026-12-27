@@ -31,7 +31,7 @@ export type PlaybackState =
   | { readonly kind: 'settled'; readonly record: RollRecord; readonly animated: boolean }
   /**
    * 過去のロールを見直している（UC-37）。自分の端末だけの再生で、手番やロール中の判定（R-26）には関わらない。
-   * 再生し終えたら `finished` になり、最後の姿勢と記録の合計を出したまま、見直しを終えるまで待つ。
+   * 再生し終えたら `finished` になり、最後の姿勢と記録の合計を出したまま、見直しを終える（履歴を閉じる）まで待つ。
    */
   | {
       readonly kind: 'reviewing'

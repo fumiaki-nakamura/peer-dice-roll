@@ -869,26 +869,22 @@ describe('App', () => {
     await wrapper.find('.history button.review').trigger('click')
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.find('.sheet-header .end-review').exists()).toBe(true)
+      expect(wrapper.find('.history li').attributes('aria-current')).toBe('true')
     })
     expect(solo.playback.state.kind).toBe('reviewing')
-    // 続けて見直せるよう、履歴は開いたまま。見直している記録に印を付ける
+    // 続けて見直せるよう、履歴は開いたまま
     const layer = wrapper.find('.history').element.closest('.sheet-layer') as HTMLElement
     expect(layer.style.display).not.toBe('none')
-    expect(wrapper.find('.history li').attributes('aria-current')).toBe('true')
-    // 履歴を閉じても見直しは続き、ダイスの下から終えられる
-    await wrapper.find('.sheet-layer.docked .close-sheet').trigger('click')
-    expect(wrapper.find('.sheet-header .end-review').exists()).toBe(false)
-    expect(wrapper.find('p.reviewing').text()).toContain('#1 を見直しています')
     // 見直しは振るのを妨げない（準備ができ次第、振れる）
     await vi.waitFor(async () => {
       await flushPromises()
       expect(buttonWithText(wrapper, 'ダイスを振る').attributes('disabled')).toBeUndefined()
     })
 
-    await wrapper.find('.reviewing button.end-review').trigger('click')
+    // 履歴を閉じたら、見直しも終わる
+    await wrapper.find('.sheet-layer.docked .close-sheet').trigger('click')
     expect(solo.playback.state.kind).toBe('idle')
-    expect(wrapper.find('.reviewing').exists()).toBe(false)
+    expect(wrapper.find('.history li').attributes('aria-current')).toBeUndefined()
     // 3D のダイスは、合計カードと同じ最後のロールの出目に戻す
     const { faces } = solo.service.historyState.records.at(-1)!.outcome
     expect(stage.showDice).toHaveBeenLastCalledWith(faces.length, faces)

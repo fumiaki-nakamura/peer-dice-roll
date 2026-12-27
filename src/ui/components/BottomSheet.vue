@@ -63,8 +63,6 @@ onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
     >
       <div class="sheet-header">
         <h2>{{ title }}</h2>
-        <!-- 見出しの横に出す操作 -->
-        <slot name="header" />
         <IconButton class="close-sheet" :label="i18n.t('app.close')" @click="emit('close')">
           <X />
         </IconButton>

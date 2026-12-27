@@ -118,8 +118,6 @@ export const ja = {
     revert: '手番を戻す',
   },
   roll: {
-    reviewing: '#{seq} を見直しています',
-    endReview: '見直しを終える',
     roll: 'ダイスを振る',
     preparing: '準備中',
     rollAs: '{name} として振る',

@@ -117,8 +117,6 @@ export const en: Messages = {
     revert: 'Undo turn',
   },
   roll: {
-    reviewing: 'Replaying #{seq}',
-    endReview: 'Stop replay',
     roll: 'Roll the dice',
     preparing: 'Preparing',
     rollAs: 'Roll as {name}',

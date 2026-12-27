@@ -6,7 +6,6 @@ import {
   Circle,
   CircleQuestionMark,
   CircleOff,
-  CircleStop,
   Crown,
   Dices,
   Flag,
@@ -339,13 +338,24 @@ function startReview(record: RollRecord): void {
   void props.mode.session.playback.startReview(record)
 }
 
-/** 見直しを終える。ダイス数の違う記録を見直したなら、今のダイス数に並べ直す（出目は `restingFaces` で戻る）。 */
-function endReview(): void {
-  props.mode.session.playback.endReview()
-  if (room.value !== null) {
-    stage.showDice(room.value.diceSettings.diceCount, null)
-  }
-}
+/**
+ * 履歴を閉じたら見直しを終え、ダイスと合計を最後のロールに戻す（閉じた後に、過去の出目が今の結果に見えないように）。
+ * ダイス数の違う記録を見直したなら、今のダイス数に並べ直す（出目は `restingFaces` で戻る）。
+ */
+watch(
+  () => props.sheet === 'history',
+  (open) => {
+    if (open) {
+      return
+    }
+    const wasReviewing = reviewing.value !== null
+    // 軌跡を読み込んでいる途中でも打ち切る
+    props.mode.session.playback.endReview()
+    if (wasReviewing && room.value !== null) {
+      stage.showDice(room.value.diceSettings.diceCount, null)
+    }
+  },
+)
 
 function changeHistoryVisibility(event: Event): Promise<void> {
   const visibility = (event.target as HTMLSelectElement).value as HistoryVisibility
@@ -437,13 +447,6 @@ function resetHistory(): Promise<void> {
           </span>
         </div>
       </DiceStage>
-      <!-- 見直し中（UC-37）。振れば打ち切られる。履歴を開いている間は、履歴の見出しの横に終えるボタンを出す -->
-      <p v-if="reviewing !== null && sheet !== 'history'" class="reviewing" role="status">
-        {{ i18n.t('roll.reviewing', { seq: reviewing.sequenceNo }) }}
-        <button type="button" class="small end-review" @click="endReview">
-          <CircleStop />{{ i18n.t('roll.endReview') }}
-        </button>
-      </p>
       <!-- 履歴を開いている間は隠し、その高さをダイスと履歴に使う -->
       <div v-show="sheet !== 'history'" class="roll-controls">
         <div v-if="rollingRecord !== null" class="last-roll rolling">
@@ -762,16 +765,6 @@ function resetHistory(): Promise<void> {
       docked
       @close="emit('closeSheet')"
     >
-      <template #header>
-        <button
-          v-if="reviewing !== null && sheet === 'history'"
-          type="button"
-          class="small end-review"
-          @click="endReview"
-        >
-          <CircleStop />{{ i18n.t('roll.endReview') }}
-        </button>
-      </template>
       <!-- ゲームを終えるまで、統計も履歴も隠す（R-27）。いま振ったロールの演出と合計は、上で見せる -->
       <p v-if="historyHidden" class="history-hidden muted">
         {{ i18n.t('history.hiddenUntilEnd') }}
@@ -1079,11 +1072,6 @@ function resetHistory(): Promise<void> {
 .main-actions button {
   flex: 1;
   min-height: 56px;
-}
-
-.reviewing {
-  margin: 0;
-  text-align: center;
 }
 
 .last-roll {
