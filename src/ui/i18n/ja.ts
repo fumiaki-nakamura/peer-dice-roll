@@ -88,6 +88,8 @@ export const ja = {
     reroll: '取り消して振り直させる',
     rerollConfirm: '{name} の直前の結果を取り消して、振り直させます。',
     extraRoll: 'もう1回振らせる（今の結果も残す）',
+    pendingReroll: '取り消して振り直す',
+    pendingExtraRoll: 'もう1回振る',
     revert: '手番を戻す',
   },
   roll: {

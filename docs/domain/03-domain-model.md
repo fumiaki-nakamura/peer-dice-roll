@@ -412,8 +412,8 @@ RollService ..> RollHistory : 4. append
 | `PresenceChanged` | Room | 端末 ID・オンライン／オフライン | 全員 | 一覧表示、軌跡の準備と配信（配信先の変更） |
 | `TurnOrderChanged` | Room | 新しい手番順 | 全員 | 一覧表示 |
 | `TurnPassed` | Room | 前後の手番プレイヤー、理由（終了／スキップ／退出）、ラウンド | 全員 | 一覧表示・効果音 |
-| `RerollRequested` | Room | 手番プレイヤー、取り消す記録の ID | 全員 | 一覧表示。全員に「結果を取り消しました」、手番プレイヤーの端末に「振り直してください」を出す |
-| `ExtraRollGranted` | Room | 手番プレイヤー | 全員 | 一覧表示。「〇〇 はもう1回振れます」を出す |
+| `RerollRequested` | Room | 手番プレイヤー、取り消す記録の ID | 全員 | 一覧表示。全員に「取り消して振り直す」を、次に振るか手番が移るまで出す |
+| `ExtraRollGranted` | Room | 手番プレイヤー | 全員 | 一覧表示。全員に「もう1回振る」を、次に振るか手番が移るまで出す |
 | `TurnReverted` | Room | 戻した先の手番プレイヤーと、戻した後の手番の状態 | 全員 | 一覧表示。戻された端末に通知 |
 | `DiceSettingsChanged` | Room | 新しいダイス設定（ダイス数・進行ルール） | 全員 | 演出、軌跡の準備と配信（補充するダイス数の切り替え） |
 | `HistoryVisibilityChanged` | Room | 履歴の公開（いつでも／ゲーム終了後） | 全員 | 履歴・統計の表示 |

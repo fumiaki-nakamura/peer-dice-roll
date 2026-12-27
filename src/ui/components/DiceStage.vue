@@ -78,6 +78,8 @@ function onPointerUp(event: PointerEvent): void {
       @pointercancel="onPointerUp"
     />
     <SumCard :rolling="rolling" :sum="sum" />
+    <!-- ダイスの上に重ねる知らせ -->
+    <slot />
   </div>
 </template>
 

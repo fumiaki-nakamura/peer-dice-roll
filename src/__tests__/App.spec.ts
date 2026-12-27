@@ -863,6 +863,76 @@ describe('App', () => {
     }
   })
 
+  it('振り直し・追加のロールを指示したら、シートを閉じ、次に振るまで全端末に知らせを出す（04 の 2.1）', async () => {
+    const network = new FakeNetwork()
+    const { context } = createDevice(network, { id: 1, name: 'たろう' })
+    const { wrapper } = mountApp(context)
+    const hostSession = await context.openRoom()
+    const guest = createDevice(network, { id: 2, name: 'はなこ' })
+    const { wrapper: guestWrapper } = mountApp(guest.context)
+    await guest.context.joinRoom(hostSession.invitation!)
+    const { service } = hostSession
+    service.startGame()
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const notices = () => [wrapper, guestWrapper].map((w) => w.find('.pending-roll').text())
+    const shown = (text: string) =>
+      vi.waitFor(async () => {
+        await flushPromises()
+        expect(notices()).toEqual([text, text])
+      })
+    // 前のロールの演出が終わるまでは振れない（R-26）ので、長めに待つ
+    const roll = () =>
+      vi.waitFor(
+        async () => {
+          await flushPromises()
+          service.roll(service.roomState.turn!.currentPlayerId)
+        },
+        { timeout: 5000 },
+      )
+    const sheetOpen = () =>
+      (wrapper.find('.players').element.closest('.sheet-layer') as HTMLElement).style.display !==
+      'none'
+    const press = async (selector: string) => {
+      await flushPromises()
+      if (!sheetOpen()) {
+        const tabs = wrapper.findAll('nav button')
+        await tabs.find((tab) => tab.text() === 'プレイヤー')!.trigger('click')
+      }
+      expect(sheetOpen()).toBe(true)
+      await wrapper.find(`.controls ${selector}`).trigger('click')
+      await flushPromises()
+    }
+
+    try {
+      // まだ振っていなければ断られる。理由が見えるように、シートは閉じない
+      await press('.extra-roll')
+      expect(sheetOpen()).toBe(true)
+      expect(notices()).toEqual(['', ''])
+
+      await roll()
+      // 確認で取りやめたら、何も変わらない
+      confirm.mockReturnValueOnce(false)
+      await press('.reroll')
+      expect(sheetOpen()).toBe(true)
+      expect(notices()).toEqual(['', ''])
+
+      await press('.reroll')
+      expect(sheetOpen()).toBe(false)
+      await shown('取り消して振り直す')
+      await roll()
+      await shown('')
+
+      await press('.extra-roll')
+      expect(sheetOpen()).toBe(false)
+      await shown('もう1回振る')
+      await roll()
+      await shown('')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }, 15_000)
+
   it('取り消せない・取り違えると困る操作は、アイコンに文字を添える。振り直しと追加のロールは形の違うアイコンにする（07 の U-4）', async () => {
     const { context } = createDevice(new FakeNetwork(), { id: 1, name: 'たろう' })
     const { wrapper } = mountApp(context)

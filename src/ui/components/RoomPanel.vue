@@ -322,11 +322,19 @@ function endGame(): Promise<void> {
     : Promise.resolve()
 }
 
+/** もう1回のロールを指示し、通ったら、ダイスの上の知らせが見えるようにシートを閉じる。 */
+async function requestRoll(action: () => Promise<ActionResult>): Promise<void> {
+  await perform(action)
+  if (error.value === null) {
+    emit('closeSheet')
+  }
+}
+
 function requestReroll(): Promise<void> {
   const current = turn.value
   return current !== null &&
     confirmed(i18n.t('turn.rerollConfirm', { name: nameOf(current.currentPlayerId) }))
-    ? perform(() => actions.value.requestReroll())
+    ? requestRoll(() => actions.value.requestReroll())
     : Promise.resolve()
 }
 
@@ -382,7 +390,17 @@ function resetHistory(): Promise<void> {
         :faces="restingFaces"
         :rolling="sumCard.rolling"
         :sum="sumCard.sum"
-      />
+      >
+        <!-- ホストが指示したもう1回のロール。次に振るか手番が移るまで、全端末で出す（04 の 2.1） -->
+        <div class="pending-roll" role="status">
+          <span v-if="turn?.pendingRoll === 'reroll'" class="reroll">
+            <Undo2 />{{ i18n.t('turn.pendingReroll') }}
+          </span>
+          <span v-else-if="turn?.pendingRoll === 'extraRoll'" class="extra-roll">
+            <Plus />{{ i18n.t('turn.pendingExtraRoll') }}
+          </span>
+        </div>
+      </DiceStage>
       <!-- 見直し中（UC-37）。振れば打ち切られる -->
       <p v-if="reviewing !== null" class="reviewing" role="status">
         {{ i18n.t('roll.reviewing', { seq: reviewing.sequenceNo }) }}
@@ -555,7 +573,11 @@ function resetHistory(): Promise<void> {
           <button type="button" class="reroll" @click="requestReroll">
             <Undo2 />{{ i18n.t('turn.reroll') }}
           </button>
-          <button type="button" class="extra-roll" @click="perform(() => actions.grantExtraRoll())">
+          <button
+            type="button"
+            class="extra-roll"
+            @click="requestRoll(() => actions.grantExtraRoll())"
+          >
             <Plus />{{ i18n.t('turn.extraRoll') }}
           </button>
           <button type="button" @click="perform(() => actions.revertTurn())">
@@ -901,6 +923,32 @@ function resetHistory(): Promise<void> {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+}
+
+/* ダイスの表示領域の下端に重ねる（出ても下のボタンが動かない）。カメラを回すドラッグは妨げない */
+.pending-roll {
+  position: absolute;
+  inset: auto 8px 12px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pending-roll span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: #fff;
+  background: #1d4ed8;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+
+.pending-roll .reroll {
+  background: #b91c1c;
 }
 
 .main-actions {

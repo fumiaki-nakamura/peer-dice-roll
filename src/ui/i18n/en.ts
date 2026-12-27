@@ -87,6 +87,8 @@ export const en: Messages = {
     reroll: 'Cancel and reroll',
     rerollConfirm: "Cancel {name}'s last result and have them roll again.",
     extraRoll: 'Roll once more (keep this result)',
+    pendingReroll: 'Canceled: roll again',
+    pendingExtraRoll: 'Roll once more',
     revert: 'Undo turn',
   },
   roll: {
