@@ -1,0 +1,37 @@
+{
+  "name": "peer-ts-promise",
+  "version": "0.0.0",
+  "description": "Promise-based, type-safe messaging (request/response, one-way send, broadcast) on top of PeerJS",
+  "keywords": [
+    "peerjs",
+    "webrtc",
+    "datachannel",
+    "p2p",
+    "rpc",
+    "promise",
+    "typescript"
+  ],
+  "homepage": "https://github.com/fumiaki-nakamura/peer-ts-promise#readme",
+  "bugs": {
+    "url": "https://github.com/fumiaki-nakamura/peer-ts-promise/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fumiaki-nakamura/peer-ts-promise.git"
+  },
+  "license": "MIT",
+  "author": "fumiaki-nakamura",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "peerjs": "^1.5.0"
+  }
+}
