@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  ChartColumn,
+  History as HistoryIcon,
   DoorClosed,
   DoorOpen,
   Download,
@@ -68,7 +68,7 @@ const tabs = computed(() => {
       shown: host && room !== null && (room.solo || room.phase === 'lobby'),
     },
     { name: 'players', icon: Users, shown: room !== null && !room.solo },
-    { name: 'history', icon: ChartColumn, shown: room !== null },
+    { name: 'history', icon: HistoryIcon, shown: room !== null },
   ].filter((tab) => tab.shown) as readonly {
     name: Exclude<SheetName, 'preferences'>
     icon: Component
@@ -394,8 +394,13 @@ onMounted(() => {
       @close-sheet="closeSheet"
     />
 
-    <!-- 下のタブ。ときどき使う操作を、シートで開く（07 の U-9） -->
-    <nav v-if="pendingInvite === null" class="tabs" :aria-label="i18n.t('tabs.label')">
+    <!-- 下のタブ。ときどき使う操作を、シートで開く（07 の U-9）。履歴は画面を覆わないので、その間は隠して場所を空ける -->
+    <nav
+      v-if="pendingInvite === null"
+      v-show="sheet !== 'history'"
+      class="tabs"
+      :aria-label="i18n.t('tabs.label')"
+    >
       <button
         v-for="tab in tabs"
         :key="tab.name"

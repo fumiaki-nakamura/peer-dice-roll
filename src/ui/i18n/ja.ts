@@ -134,7 +134,6 @@ export const ja = {
     dice: 'ダイス設定',
     players: 'プレイヤー',
     history: '履歴',
-    historyTitle: '履歴と統計',
   },
   install: {
     label: 'ホーム画面に追加',
@@ -167,6 +166,7 @@ export const ja = {
     renderQualityHint: '演出がカクつくときは「低」にしてください',
   },
   stats: {
+    open: '統計',
     title: '出目の統計',
     bySum: '合計値ごと',
     byFace: '目ごと',

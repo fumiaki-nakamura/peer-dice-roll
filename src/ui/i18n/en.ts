@@ -133,7 +133,6 @@ export const en: Messages = {
     dice: 'Dice',
     players: 'Players',
     history: 'History',
-    historyTitle: 'History and stats',
   },
   install: {
     label: 'Add to Home Screen',
@@ -165,6 +164,7 @@ export const en: Messages = {
     renderQualityHint: 'Choose “Low” if the animation stutters',
   },
   stats: {
+    open: 'Stats',
     title: 'Outcome stats',
     bySum: 'By total',
     byFace: 'By face',

@@ -13,6 +13,8 @@ const props = defineProps<{
   title: string
   /** シートの中の操作が失敗した理由（シートの下に隠れないよう、ここに出す）。 */
   error?: string | null
+  /** 画面を覆わず、置いた場所に並べる。上のダイスを見ながら使うシート（履歴）で使う。 */
+  docked?: boolean
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -36,10 +38,13 @@ watch(
       panel.value?.focus()
     } else {
       window.removeEventListener('keydown', onKeydown)
-      if (opener instanceof HTMLElement) {
-        opener.focus()
-      }
+      const target = opener
       opener = null
+      // 開いている間は隠れているボタン（下のタブ）にも戻せるよう、表示が戻るのを待つ
+      await nextTick()
+      if (!props.open && target instanceof HTMLElement) {
+        target.focus()
+      }
     }
   },
 )
@@ -47,17 +52,19 @@ onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div v-show="open" class="sheet-layer" @click.self="emit('close')">
+  <div v-show="open" class="sheet-layer" :class="{ docked }" @click.self="emit('close')">
     <section
       ref="panel"
       class="sheet"
       role="dialog"
-      aria-modal="true"
+      :aria-modal="!docked"
       :aria-label="title"
       tabindex="-1"
     >
       <div class="sheet-header">
         <h2>{{ title }}</h2>
+        <!-- 見出しの横に出す操作 -->
+        <slot name="header" />
         <IconButton class="close-sheet" :label="i18n.t('app.close')" @click="emit('close')">
           <X />
         </IconButton>
@@ -118,6 +125,25 @@ onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
   overscroll-behavior: contain;
 }
 
+/* 画面が低いときは、上のダイスに重ならないよう、シートの側を縮める（中身の一覧がスクロールする） */
+.docked {
+  position: static;
+  flex: 0 1 auto;
+  align-items: stretch;
+  min-height: 0;
+  background: none;
+}
+
+.docked .sheet {
+  gap: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  /* 並べて置くので、下からせり上げると一瞬だけ画面の外にはみ出し、スクロールバーが出る。濃さだけを変える */
+  animation-name: sheet-fade-in;
+}
+
 @keyframes sheet-in {
   from {
     transform: translateY(24px);
@@ -125,8 +151,15 @@ onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
   }
 }
 
+@keyframes sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sheet {
+  .sheet,
+  .docked .sheet {
     animation: none;
   }
 }

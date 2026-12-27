@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ChartColumn,
   Check,
   ChevronRight,
   Circle,
@@ -59,7 +60,7 @@ import HistoryList from './HistoryList.vue'
 import IconButton from './IconButton.vue'
 import NameForm from './NameForm.vue'
 import OutcomeMethodHelp from './OutcomeMethodHelp.vue'
-import StatsChart from './StatsChart.vue'
+import StatsDialog from './StatsDialog.vue'
 
 /** ルームの画面。プレイヤー一覧・ホストの操作・3D の演出と合計カード・振る・履歴。 */
 const props = defineProps<{
@@ -243,6 +244,13 @@ const { draggingId } = sorting
 // ドラッグの途中でシートが閉じたら、並び替えをやめる
 watch(() => props.sheet, sorting.cancel)
 
+/** 出目の統計を開いているか（UC-11）。履歴を閉じたら、統計も閉じる。 */
+const statsOpen = ref(false)
+watch(
+  () => props.sheet === 'history' && !historyHidden.value,
+  () => (statsOpen.value = false),
+)
+
 /** ゲームを始める。始まったら、ダイスが見えるようにシートを閉じる。 */
 async function startGame(): Promise<void> {
   await perform(() => actions.value.startGame())
@@ -323,10 +331,11 @@ const reviewing = computed(() =>
 )
 const { stage } = useUiServices()
 
-/** 過去のロールを見直す（UC-37）。自分の端末だけで再生し、ほかの端末には何も送らない。 */
+/**
+ * 過去のロールを見直す（UC-37）。自分の端末だけで再生し、ほかの端末には何も送らない。
+ * 続けて別の記録も見直せるよう、履歴は開いたままにする（ダイスは履歴の上に見えている）。
+ */
 function startReview(record: RollRecord): void {
-  // 履歴のシートで隠れているので、閉じてダイスを見せる
-  emit('closeSheet')
   void props.mode.session.playback.startReview(record)
 }
 
@@ -428,68 +437,71 @@ function resetHistory(): Promise<void> {
           </span>
         </div>
       </DiceStage>
-      <!-- 見直し中（UC-37）。振れば打ち切られる -->
-      <p v-if="reviewing !== null" class="reviewing" role="status">
+      <!-- 見直し中（UC-37）。振れば打ち切られる。履歴を開いている間は、履歴の見出しの横に終えるボタンを出す -->
+      <p v-if="reviewing !== null && sheet !== 'history'" class="reviewing" role="status">
         {{ i18n.t('roll.reviewing', { seq: reviewing.sequenceNo }) }}
         <button type="button" class="small end-review" @click="endReview">
           <CircleStop />{{ i18n.t('roll.endReview') }}
         </button>
       </p>
-      <div v-if="rollingRecord !== null" class="last-roll rolling">
-        <span class="faces"><Dices /></span>
-        <span>{{ i18n.t('roll.rolling') }}</span>
-        <span class="muted">{{
-          currentNames.get(rollingRecord.playerId) ?? rollingRecord.playerName
-        }}</span>
-      </div>
-      <div v-else-if="view.lastRoll !== null" class="last-roll">
-        <!-- ダイスが多いときは小さくして、スマホの幅に収める -->
-        <span class="faces" :class="{ many: view.lastRoll.outcome.faces.length > 5 }">
-          <DieFaceIcon
-            v-for="(face, index) in view.lastRoll.outcome.faces"
-            :key="index"
-            :face="face"
-          />
-        </span>
-        <span class="sum">
-          {{ i18n.t('roll.sum') }} {{ DiceOutcome.sum(view.lastRoll.outcome) }}
-        </span>
-        <span class="muted">{{
-          currentNames.get(view.lastRoll.playerId) ?? view.lastRoll.playerName
-        }}</span>
-      </div>
-      <div v-else class="last-roll" />
+      <!-- 履歴を開いている間は隠し、その高さをダイスと履歴に使う -->
+      <div v-show="sheet !== 'history'" class="roll-controls">
+        <div v-if="rollingRecord !== null" class="last-roll rolling">
+          <span class="faces"><Dices /></span>
+          <span>{{ i18n.t('roll.rolling') }}</span>
+          <span class="muted">{{
+            currentNames.get(rollingRecord.playerId) ?? rollingRecord.playerName
+          }}</span>
+        </div>
+        <div v-else-if="view.lastRoll !== null" class="last-roll">
+          <!-- ダイスが多いときは小さくして、スマホの幅に収める -->
+          <span class="faces" :class="{ many: view.lastRoll.outcome.faces.length > 5 }">
+            <DieFaceIcon
+              v-for="(face, index) in view.lastRoll.outcome.faces"
+              :key="index"
+              :face="face"
+            />
+          </span>
+          <span class="sum">
+            {{ i18n.t('roll.sum') }} {{ DiceOutcome.sum(view.lastRoll.outcome) }}
+          </span>
+          <span class="muted">{{
+            currentNames.get(view.lastRoll.playerId) ?? view.lastRoll.playerName
+          }}</span>
+        </div>
+        <div v-else class="last-roll" />
 
-      <label v-if="target?.kind === 'choose' || (selected !== null && target?.kind === 'player')">
-        {{ i18n.t('roll.choosePlayer') }}
-        <select v-model="selected">
-          <option :value="null" disabled>—</option>
-          <option v-for="playerId in ownPlayerIds" :key="playerId" :value="playerId">
-            {{ nameOf(playerId) }}
-          </option>
-        </select>
-      </label>
+        <label v-if="target?.kind === 'choose' || (selected !== null && target?.kind === 'player')">
+          {{ i18n.t('roll.choosePlayer') }}
+          <select v-model="selected">
+            <option :value="null" disabled>—</option>
+            <option v-for="playerId in ownPlayerIds" :key="playerId" :value="playerId">
+              {{ nameOf(playerId) }}
+            </option>
+          </select>
+        </label>
 
-      <!-- いちばん使う操作。いつも同じ場所に置く -->
-      <div class="main-actions">
-        <button
-          v-if="isHost && !solo && lobby"
-          type="button"
-          class="primary start-game"
-          @click="startGame"
-        >
-          <Play />{{ i18n.t('room.startGame') }}
-        </button>
-        <button type="button" class="primary" :disabled="!canRoll" @click="roll">
-          <template v-if="!view.ready"><Hourglass />{{ i18n.t('roll.preparing') }}</template>
-          <template v-else-if="target?.kind === 'player' && ownPlayerIds.length > 1">
-            <Dices />{{ i18n.t('roll.rollAs', { name: nameOf(target.playerId) }) }}
-          </template>
-          <template v-else><Dices />{{ i18n.t('roll.roll') }}</template>
-        </button>
-        <button v-if="canEndTurn" type="button" class="primary end-turn" @click="endTurn">
-          <Check />{{ i18n.t('turn.endTurn') }}
-        </button>
+        <!-- いちばん使う操作。いつも同じ場所に置く -->
+        <div class="main-actions">
+          <button
+            v-if="isHost && !solo && lobby"
+            type="button"
+            class="primary start-game"
+            @click="startGame"
+          >
+            <Play />{{ i18n.t('room.startGame') }}
+          </button>
+          <button type="button" class="primary" :disabled="!canRoll" @click="roll">
+            <template v-if="!view.ready"><Hourglass />{{ i18n.t('roll.preparing') }}</template>
+            <template v-else-if="target?.kind === 'player' && ownPlayerIds.length > 1">
+              <Dices />{{ i18n.t('roll.rollAs', { name: nameOf(target.playerId) }) }}
+            </template>
+            <template v-else><Dices />{{ i18n.t('roll.roll') }}</template>
+          </button>
+          <button v-if="canEndTurn" type="button" class="primary end-turn" @click="endTurn">
+            <Check />{{ i18n.t('turn.endTurn') }}
+          </button>
+        </div>
       </div>
     </section>
 
@@ -745,33 +757,70 @@ function resetHistory(): Promise<void> {
     </BottomSheet>
     <BottomSheet
       :open="sheet === 'history'"
-      :title="i18n.t('tabs.historyTitle')"
+      :title="i18n.t('history.title')"
       :error="error"
+      docked
       @close="emit('closeSheet')"
     >
+      <template #header>
+        <button
+          v-if="reviewing !== null && sheet === 'history'"
+          type="button"
+          class="small end-review"
+          @click="endReview"
+        >
+          <CircleStop />{{ i18n.t('roll.endReview') }}
+        </button>
+      </template>
       <!-- ゲームを終えるまで、統計も履歴も隠す（R-27）。いま振ったロールの演出と合計は、上で見せる -->
       <p v-if="historyHidden" class="history-hidden muted">
         {{ i18n.t('history.hiddenUntilEnd') }}
       </p>
-      <template v-else-if="view.history !== null">
-        <StatsChart
-          :history="view.history"
-          :dice-count="room.diceSettings.diceCount"
-          :hidden-roll-id="rollingRecord?.rollId ?? null"
-        />
-        <HistoryList
-          :history="view.history"
-          :current-names="currentNames"
-          :hidden-roll-id="rollingRecord?.rollId ?? null"
-          :reviewable="view.reviewable"
-          :can-review="canReview"
-          @review="startReview"
-        />
-      </template>
-      <button v-if="isHost" type="button" class="small danger reset-history" @click="resetHistory">
+      <HistoryList
+        v-else-if="view.history !== null"
+        :history="view.history"
+        :current-names="currentNames"
+        :hidden-roll-id="rollingRecord?.rollId ?? null"
+        :reviewable="view.reviewable"
+        :can-review="canReview"
+        :reviewing-roll-id="reviewing?.rollId ?? null"
+        @review="startReview"
+      >
+        <template #actions>
+          <button
+            type="button"
+            class="small open-stats"
+            aria-haspopup="dialog"
+            @click="statsOpen = true"
+          >
+            <ChartColumn />{{ i18n.t('stats.open') }}
+          </button>
+          <button
+            v-if="isHost"
+            type="button"
+            class="small danger reset-history"
+            @click="resetHistory"
+          >
+            <Trash />{{ i18n.t('history.reset') }}
+          </button>
+        </template>
+      </HistoryList>
+      <button
+        v-if="isHost && historyHidden"
+        type="button"
+        class="small danger reset-history"
+        @click="resetHistory"
+      >
         <Trash />{{ i18n.t('history.reset') }}
       </button>
     </BottomSheet>
+    <StatsDialog
+      v-if="statsOpen && view.history !== null"
+      :history="view.history"
+      :dice-count="room.diceSettings.diceCount"
+      :hidden-roll-id="rollingRecord?.rollId ?? null"
+      @close="statsOpen = false"
+    />
   </div>
 </template>
 
@@ -880,7 +929,7 @@ function resetHistory(): Promise<void> {
   width: 6em;
 }
 
-.reset-history {
+.history-hidden + .reset-history {
   align-self: flex-start;
 }
 
@@ -982,12 +1031,18 @@ function resetHistory(): Promise<void> {
   flex: 1;
 }
 
+/* ダイスの最小の高さより縮めない（下に並ぶ履歴に重ならないように） */
 .roll {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 8px;
-  min-height: 0;
+}
+
+.roll-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* ダイスの表示領域の下端に重ねる（出ても下のボタンが動かない）。カメラを回すドラッグは妨げない */

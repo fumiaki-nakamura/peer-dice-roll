@@ -481,7 +481,19 @@ describe('App', () => {
     await flushPromises()
     expect(wrapper.find('.history-hidden').exists()).toBe(false)
     expect(wrapper.find('.history li').text()).toContain('#1')
+    // 統計はふだん出さず、「統計」を押したら重ねて出す（UC-11）
+    await wrapper.find('.tab-history').trigger('click')
+    expect(wrapper.find('.stats').exists()).toBe(false)
+    await wrapper.find('.history .open-stats').trigger('click')
     expect(wrapper.find('.stats .readout').text()).toContain('1 回')
+    await wrapper.find('.stats-dialog').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.stats').exists()).toBe(false)
+    expect(wrapper.find('.history').isVisible()).toBe(true)
+    // 履歴を閉じたら、統計も閉じる
+    await wrapper.find('.history .open-stats').trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('.stats').exists()).toBe(false)
   })
 
   it('出目方式を選べる。バッグならパラメータを変えられ、ダイス数は4個まで（UC-14・UC-13）', async () => {
@@ -853,12 +865,21 @@ describe('App', () => {
       { timeout: 3000 },
     )
 
+    await wrapper.find('.tab-history').trigger('click')
     await wrapper.find('.history button.review').trigger('click')
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.find('.reviewing').text()).toContain('#1 を見直しています')
+      expect(wrapper.find('.sheet-header .end-review').exists()).toBe(true)
     })
     expect(solo.playback.state.kind).toBe('reviewing')
+    // 続けて見直せるよう、履歴は開いたまま。見直している記録に印を付ける
+    const layer = wrapper.find('.history').element.closest('.sheet-layer') as HTMLElement
+    expect(layer.style.display).not.toBe('none')
+    expect(wrapper.find('.history li').attributes('aria-current')).toBe('true')
+    // 履歴を閉じても見直しは続き、ダイスの下から終えられる
+    await wrapper.find('.sheet-layer.docked .close-sheet').trigger('click')
+    expect(wrapper.find('.sheet-header .end-review').exists()).toBe(false)
+    expect(wrapper.find('p.reviewing').text()).toContain('#1 を見直しています')
     // 見直しは振るのを妨げない（準備ができ次第、振れる）
     await vi.waitFor(async () => {
       await flushPromises()

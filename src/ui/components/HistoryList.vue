@@ -14,7 +14,8 @@ import DieFaceIcon from './DieFaceIcon.vue'
 import IconButton from './IconButton.vue'
 
 /**
- * ロール履歴（UC-10）。新しい順。振り直し前の記録には印を付ける（H-5）。
+ * ロール履歴（UC-10）。新しい順。ダイスが見えるよう、一度に見せるのは5件ほどにし、残りはスクロールで見せる。
+ * 振り直し前の記録には印を付ける（H-5）。
  * 履歴をクリップボードにコピー（UC-39）・CSV で保存（UC-40）できる。どちらも通信せず、この端末の履歴の複製から作る。
  */
 const props = defineProps<{
@@ -27,6 +28,8 @@ const props = defineProps<{
   reviewable?: ReadonlySet<RollId>
   /** いま見直しを始められるか（本番の再生中は始められない）。 */
   canReview?: boolean
+  /** いま見直している記録（一覧で目立たせる）。 */
+  reviewingRollId?: RollId | null
 }>()
 
 const emit = defineEmits<{ review: [record: RollRecord] }>()
@@ -88,7 +91,8 @@ async function saveCsv(): Promise<void> {
 <template>
   <section class="history">
     <div class="header">
-      <h2>{{ i18n.t('history.title') }}</h2>
+      <!-- 見出しはシートが出すので、ここには操作だけを並べる -->
+      <slot name="actions" />
       <!-- コピー・保存（ダウンロード）はアイコンだけで示す（U-1） -->
       <div v-if="records.length > 0" class="export">
         <IconButton
@@ -109,7 +113,11 @@ async function saveCsv(): Promise<void> {
       <li
         v-for="record in records"
         :key="record.rollId"
-        :class="{ replaced: replaced.has(record.rollId) }"
+        :class="{
+          replaced: replaced.has(record.rollId),
+          reviewing: record.rollId === reviewingRollId,
+        }"
+        :aria-current="record.rollId === reviewingRollId || undefined"
       >
         <span class="seq">#{{ record.sequenceNo }}</span>
         <span class="name">
@@ -146,9 +154,19 @@ async function saveCsv(): Promise<void> {
 </template>
 
 <style scoped>
+.history {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .history ol {
+  /* 5件と、続きがあることが分かるだけの6件目の端 */
+  max-height: min(240px, 40dvh);
   margin: 0;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -156,16 +174,12 @@ async function saveCsv(): Promise<void> {
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: space-between;
-}
-
-.header h2 {
-  margin: 0;
 }
 
 .export {
   display: flex;
   gap: 4px;
+  margin-left: auto;
 }
 
 .manual-copy textarea {
@@ -178,8 +192,12 @@ async function saveCsv(): Promise<void> {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 4px 0;
+  min-height: 44px;
   border-bottom: 1px solid var(--line);
+}
+
+.history li.reviewing {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .seq {
