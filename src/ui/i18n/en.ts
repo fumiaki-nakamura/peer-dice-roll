@@ -169,6 +169,8 @@ export const en: Messages = {
     dice: '{count} die | {count} dice',
     total: 'From {count} roll with {dice} | From {count} rolls with {dice}',
     readout: '{name}: {count} ({percent}%)',
+    expected: 'Expected',
+    expectedReadout: 'Expected {count} ({percent}%)',
     sumLabel: 'Total {value}',
     faceLabel: 'Face {value}',
     empty: 'No rolls with {dice} yet',

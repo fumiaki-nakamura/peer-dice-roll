@@ -53,6 +53,20 @@ describe('StatsChart（UC-11）', () => {
       '12',
     ])
     expect(wrapper.findAll('.peak').map((peak) => peak.text())).toEqual(['2'])
+    // 期待値の折れ線は、棒ごとの点に加え、両端を同じ傾きのままグラフの端（0 と 11）まで伸ばす
+    const points = wrapper
+      .find('.expected-line polyline')
+      .attributes('points')!
+      .split(' ')
+      .map((point) => point.split(',').map(Number) as [number, number])
+    expect(points.map(([x]) => x)).toEqual([
+      0, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11,
+    ])
+    const slope = (from: number, to: number) =>
+      (points[to]![1] - points[from]![1]) / (points[to]![0] - points[from]![0])
+    expect(slope(0, 1)).toBeCloseTo(slope(1, 2))
+    expect(slope(11, 12)).toBeCloseTo(slope(10, 11))
+    expect(wrapper.find('.expected').text()).toBe('期待値')
     // 読み上げ用の表
     expect(wrapper.find('table').text()).toContain('合計 7')
   })
@@ -67,6 +81,7 @@ describe('StatsChart（UC-11）', () => {
 
     await wrapper.findAll('.column')[5]!.trigger('click')
     expect(wrapper.find('.readout').text()).toBe('合計 7: 2 回（100%）')
+    expect(wrapper.find('.expected').text()).toBe('期待値 0.3 回（17%）')
 
     await wrapper.find('button.mode-face').trigger('click')
     expect(wrapper.find('button.mode-face').attributes('aria-pressed')).toBe('true')
@@ -83,6 +98,7 @@ describe('StatsChart（UC-11）', () => {
     await wrapper.findAll('.column')[0]!.trigger('click')
     // 目ごとは、全ダイスの目（2回×2個 = 4）を分母にする
     expect(wrapper.find('.readout').text()).toBe('1 の目: 1 回（25%）')
+    expect(wrapper.find('.expected').text()).toBe('期待値 0.7 回（17%）')
   })
 
   it('演出中のロールは数えない（結果が先に分からないように）。記録がなければそう伝える', () => {

@@ -171,6 +171,8 @@ export const ja = {
     dice: 'ダイス{count}個',
     total: '{dice}で振った {count} 回の記録から',
     readout: '{name}: {count} 回（{percent}%）',
+    expected: '期待値',
+    expectedReadout: '期待値 {count} 回（{percent}%）',
     sumLabel: '合計 {value}',
     faceLabel: '{value} の目',
     empty: '{dice}で振った記録は、まだありません',

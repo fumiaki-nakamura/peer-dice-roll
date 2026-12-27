@@ -216,6 +216,8 @@ package "ロール履歴 (Roll History)" {
     totalRolls: number
     countBySum: Map<number, number>
     countByFace: Map<DieFace, number>  // 全ダイスの目を数える
+    expectedBySum: Map<number, number>  // 平均で出る回数
+    expectedByFace: Map<DieFace, number>
   }
 }
 

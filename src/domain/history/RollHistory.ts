@@ -41,9 +41,32 @@ export type OutcomeStats = {
   readonly countBySum: ReadonlyMap<number, number>
   /** 目ごとの出現回数。全ダイスの目を数える。1〜6 をすべて含める。 */
   readonly countByFace: ReadonlyMap<DieFace, number>
+  /** 合計値ごとの出現回数の期待値。`totalRolls` 回振ったときに、平均で出る回数。 */
+  readonly expectedBySum: ReadonlyMap<number, number>
+  /** 目ごとの出現回数の期待値。どの目も同じ。 */
+  readonly expectedByFace: ReadonlyMap<DieFace, number>
 }
 
 const MAX_RECORDS = 1000
+
+/**
+ * 合計値ごとの確率。どの目も 1/6 で出るサイコロを、1個ずつ足し合わせて求める。
+ * バッグも組み合わせを同じ数ずつ入れるので、期待値は同じになる。
+ */
+function sumProbabilities(diceCount: DiceCount): Map<number, number> {
+  let probabilities = new Map([[0, 1]])
+  for (let die = 0; die < diceCount; die++) {
+    const next = new Map<number, number>()
+    for (const [sum, probability] of probabilities) {
+      for (const face of DieFace.ALL) {
+        next.set(sum + face, (next.get(sum + face) ?? 0) + probability / DieFace.ALL.length)
+      }
+    }
+    probabilities = next
+  }
+
+  return probabilities
+}
 
 function initialHash(roomId: RoomId, resetCount: number): StateHash {
   return StateHash.ofText(`peer-dice-roll/history/${roomId}/${resetCount}`)
@@ -168,7 +191,21 @@ export const RollHistory = {
       }
     }
 
-    return { diceCount, totalRolls: counted.length, countBySum, countByFace }
+    const totalRolls = counted.length
+    const probabilities = sumProbabilities(diceCount)
+
+    return {
+      diceCount,
+      totalRolls,
+      countBySum,
+      countByFace,
+      expectedBySum: new Map(
+        [...countBySum.keys()].map((sum) => [sum, totalRolls * (probabilities.get(sum) ?? 0)]),
+      ),
+      expectedByFace: new Map(
+        DieFace.ALL.map((face) => [face, (totalRolls * diceCount) / DieFace.ALL.length]),
+      ),
+    }
   },
 
   /**

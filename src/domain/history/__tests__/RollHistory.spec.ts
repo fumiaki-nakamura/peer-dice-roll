@@ -201,6 +201,20 @@ describe('出目の統計（H-5, H-8）', () => {
     ])
   })
 
+  it('期待値は、サイコロの確率に数えた回数を掛けたもの', () => {
+    const stats = statsOf(
+      [1, 2, 3].map((id) => rollDraft({ rollId: rollId(id), outcome: DiceOutcome.of([3, 4]) })),
+    )
+
+    // 2個なら、合計7は 6/36、合計2と12は 1/36
+    expect([...stats.expectedBySum.keys()]).toEqual([...stats.countBySum.keys()])
+    expect(stats.expectedBySum.get(7)).toBeCloseTo(3 / 6)
+    expect(stats.expectedBySum.get(2)).toBeCloseTo(3 / 36)
+    expect(stats.expectedBySum.get(12)).toBeCloseTo(3 / 36)
+    // 目ごとは、全ダイス6個の目が6等分される
+    expect([...stats.expectedByFace.values()]).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
   it('指定したダイス数の記録だけを数える', () => {
     const stats = statsOf([
       rollDraft({ rollId: rollId(1), outcome: DiceOutcome.of([3, 4]) }),
