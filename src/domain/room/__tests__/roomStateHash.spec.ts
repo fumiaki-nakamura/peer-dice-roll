@@ -102,7 +102,7 @@ describe('roomStateHash', () => {
       ['手番の有無', { turn: null }],
       ['ダイス数', { diceSettings: { ...base.diceSettings, diceCount: DiceCount.of(3) } }],
       ['進行ルール', { diceSettings: { ...base.diceSettings, turnRule: 'free' } }],
-      ['履歴の公開', { historyVisibility: 'afterGame' }],
+      ['履歴の公開', { historyVisibility: 'always' }],
       ['出目方式の種類', { outcomeMethodKind: 'bag' }],
     ])('%s', (_, patch) => {
       expect(roomStateHash({ ...base, ...patch })).not.toBe(roomStateHash(base))

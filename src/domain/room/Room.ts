@@ -92,7 +92,8 @@ export class Room {
         phase: params.solo ? 'playing' : 'lobby',
         turn: params.solo ? turnForRule(null, [host], diceSettings.turnRule) : null,
         diceSettings,
-        historyVisibility: 'always',
+        // ルームの既定は、ゲームを終えるまで隠す。ソロでは隠せない（R-27）
+        historyVisibility: params.solo ? 'always' : 'afterGame',
         // 出目生成器の既定（一様ランダム）に合わせる
         outcomeMethodKind: 'uniform',
         version: 0,

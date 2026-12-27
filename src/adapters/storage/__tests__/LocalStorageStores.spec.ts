@@ -4,7 +4,7 @@ import { rollDraft, rollId } from '../../../domain/history/__tests__/fixtures'
 import { RollHistory } from '../../../domain/history/RollHistory'
 import { seededRandom } from '../../../domain/outcome/__tests__/fakeRandom'
 import { OutcomeGenerator } from '../../../domain/outcome/OutcomeGenerator'
-import { BagMethod } from '../../../domain/outcome/OutcomeMethod'
+import { BagMethod, HybridMethod } from '../../../domain/outcome/OutcomeMethod'
 import { guest, name, openRoom } from '../../../domain/room/__tests__/fixtures'
 import { DiceCount } from '../../../domain/shared/DiceCount'
 import { DiceOutcome } from '../../../domain/shared/DiceOutcome'
@@ -164,6 +164,13 @@ describe('ホストのルーム（LocalStorageRoomStore）', () => {
         },
       }),
     ],
+    [
+      'ハイブリッドの割合が範囲外',
+      (saved) => ({
+        ...saved,
+        outcome: { method: { ...HybridMethod.create(), bagPercent: 101 }, bag: null },
+      }),
+    ],
     ['招待がない', (saved) => ({ ...saved, invitation: { hostPeerId: '', inviteToken: '' } })],
   ])('中身が正しくなければ読まない: %s', (_, tamper) => {
     const { rooms, storage, diagnostics } = setup()
@@ -206,7 +213,10 @@ function savedSolo(): SavedSolo {
       type: 'DiceRolled',
       record,
     }),
-    outcome: new OutcomeGenerator(BagMethod.create({ setCount: 1 }), seededRandom(1)).snapshot(),
+    outcome: new OutcomeGenerator(
+      HybridMethod.create({ bagPercent: 40 }),
+      seededRandom(1),
+    ).snapshot(),
   }
 }
 

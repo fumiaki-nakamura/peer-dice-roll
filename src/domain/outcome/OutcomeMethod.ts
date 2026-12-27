@@ -15,8 +15,21 @@ export type BagMethod = {
   readonly refillSetCount: number
 }
 
-/** 出目の組をどう決めるか。ハイブリッド（重み付きで混ぜる）は次期（UC-14）。 */
-export type OutcomeMethod = UniformMethod | BagMethod
+/** 袋の設定（バッグとハイブリッドで共通）。 */
+export type BagParams = Omit<BagMethod, 'kind'>
+
+/**
+ * ハイブリッド: 振るたびに、決めた割合でバッグか一様ランダムのどちらかを選び、その方式で決める。
+ * 一様ランダムで決めた回は、袋を減らさない。
+ */
+export type HybridMethod = BagParams & {
+  readonly kind: 'hybrid'
+  /** バッグで決める割合（%）。残りは一様ランダムで決める（O-4）。 */
+  readonly bagPercent: number
+}
+
+/** 出目の組をどう決めるか（UC-14）。 */
+export type OutcomeMethod = UniformMethod | BagMethod | HybridMethod
 
 export const UniformMethod = {
   create(): UniformMethod {
@@ -34,7 +47,7 @@ export const BagMethod = {
    * 省いた項目は旧実装と同じ既定値（1組入れ、空になったら1組補充する）にする。
    * 組数は1〜100、閾値は0以上の整数でなければ `INVALID_VALUE` で拒否する。
    */
-  create(params: Partial<Omit<BagMethod, 'kind'>> = {}): BagMethod {
+  create(params: Partial<BagParams> = {}): BagMethod {
     const { setCount = 1, refillThreshold = 0, refillSetCount = 1 } = params
 
     requireIntegerInRange('setCount', setCount, BagMethod.SET_COUNT_MIN, BagMethod.SET_COUNT_MAX)
@@ -50,6 +63,34 @@ export const BagMethod = {
   },
 }
 
+export const HybridMethod = {
+  BAG_PERCENT_MIN: 0,
+  BAG_PERCENT_MAX: 100,
+  /** 省いたときの割合。旧実装で例に挙げていた「70% バッグ、30% ランダム」に合わせる。 */
+  DEFAULT_BAG_PERCENT: 70,
+
+  /** 割合は0〜100の整数でなければ `INVALID_VALUE` で拒否する（O-4）。袋の設定は `BagMethod.create` と同じ。 */
+  create(params: Partial<Omit<HybridMethod, 'kind'>> = {}): HybridMethod {
+    const { bagPercent = HybridMethod.DEFAULT_BAG_PERCENT, ...bagParams } = params
+    requireIntegerInRange(
+      'bagPercent',
+      bagPercent,
+      HybridMethod.BAG_PERCENT_MIN,
+      HybridMethod.BAG_PERCENT_MAX,
+    )
+
+    return Object.freeze({ ...BagMethod.create(bagParams), kind: 'hybrid', bagPercent })
+  },
+}
+
+function sameBagParams(a: BagParams, b: BagParams): boolean {
+  return (
+    a.setCount === b.setCount &&
+    a.refillThreshold === b.refillThreshold &&
+    a.refillSetCount === b.refillSetCount
+  )
+}
+
 export const OutcomeMethod = {
   /** この方式で振れるダイス数の上限。ダイス数の選択肢を絞るのに使う（UC-13）。 */
   maxDiceCount(method: OutcomeMethod): DiceCount {
@@ -57,6 +98,7 @@ export const OutcomeMethod = {
       case 'uniform':
         return DiceCount.MAX
       case 'bag':
+      case 'hybrid':
         return BagMethod.MAX_DICE_COUNT
     }
   },
@@ -67,12 +109,9 @@ export const OutcomeMethod = {
       case 'uniform':
         return b.kind === 'uniform'
       case 'bag':
-        return (
-          b.kind === 'bag' &&
-          a.setCount === b.setCount &&
-          a.refillThreshold === b.refillThreshold &&
-          a.refillSetCount === b.refillSetCount
-        )
+        return b.kind === 'bag' && sameBagParams(a, b)
+      case 'hybrid':
+        return b.kind === 'hybrid' && a.bagPercent === b.bagPercent && sameBagParams(a, b)
     }
   },
 }

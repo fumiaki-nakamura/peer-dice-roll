@@ -30,7 +30,7 @@ describe('Room.open', () => {
     ])
     expect(state.turn).toBeNull()
     expect(state.diceSettings).toEqual({ diceCount: 2, turnRule: 'ordered' })
-    expect(state.historyVisibility).toBe('always')
+    expect(state.historyVisibility).toBe('afterGame')
     expect(state.version).toBe(0)
   })
 
@@ -38,6 +38,7 @@ describe('Room.open', () => {
     const room = openRoom({ solo: true })
 
     expect(room.state.phase).toBe('playing')
+    expect(room.state.historyVisibility).toBe('always')
     expect(room.state.diceSettings).toEqual({ diceCount: 2, turnRule: 'free' })
     expect(room.state.turn).toBeNull()
   })
@@ -491,18 +492,18 @@ describe('Room.changeHistoryVisibility', () => {
     const room = openRoom()
 
     expect(
-      room.changeHistoryVisibility(hostDevice, 'afterGame').map((stamped) => stamped.event),
-    ).toEqual([{ type: 'HistoryVisibilityChanged', historyVisibility: 'afterGame' }])
-    expect(room.changeHistoryVisibility(hostDevice, 'afterGame')).toEqual([])
+      room.changeHistoryVisibility(hostDevice, 'always').map((stamped) => stamped.event),
+    ).toEqual([{ type: 'HistoryVisibilityChanged', historyVisibility: 'always' }])
+    expect(room.changeHistoryVisibility(hostDevice, 'always')).toEqual([])
   })
 
   it('ホストだけ（R-10）。ゲーム中は変えられない（R-25）', () => {
     const room = openRoom()
     room.join(guestA, name('はなこ'))
 
-    expectDomainError(() => room.changeHistoryVisibility(guestA, 'afterGame'), 'FORBIDDEN')
+    expectDomainError(() => room.changeHistoryVisibility(guestA, 'always'), 'FORBIDDEN')
     expectDomainError(
-      () => playing(room).changeHistoryVisibility(hostDevice, 'afterGame'),
+      () => playing(room).changeHistoryVisibility(hostDevice, 'always'),
       'GAME_IN_PROGRESS',
     )
   })
@@ -543,7 +544,7 @@ describe('Room.changeOutcomeMethod（UC-14）', () => {
 describe('isHistoryHidden（R-27）', () => {
   it('「ゲーム終了後」なら、ゲーム中だけ隠す。ゲームを終えたら見せる', () => {
     const room = openRoom()
-    room.changeHistoryVisibility(hostDevice, 'afterGame')
+    expect(room.state.historyVisibility).toBe('afterGame')
     expect(isHistoryHidden(room.state)).toBe(false)
 
     room.startGame(hostDevice)
@@ -554,7 +555,9 @@ describe('isHistoryHidden（R-27）', () => {
   })
 
   it('「いつでも」なら、ゲーム中も隠さない。ソロは隠さない', () => {
-    expect(isHistoryHidden(playing(openRoom()).state)).toBe(false)
+    const room = openRoom()
+    room.changeHistoryVisibility(hostDevice, 'always')
+    expect(isHistoryHidden(playing(room).state)).toBe(false)
     expect(isHistoryHidden(openRoom({ solo: true }).state)).toBe(false)
   })
 })
@@ -579,7 +582,7 @@ describe('複製への当てはめ', () => {
     events.push(
       ...room.changeDiceSettings(hostDevice, { diceCount: DiceCount.of(4), turnRule: 'free' }),
     )
-    events.push(...room.changeHistoryVisibility(hostDevice, 'afterGame'))
+    events.push(...room.changeHistoryVisibility(hostDevice, 'always'))
     events.push(...room.leave(guestB))
     events.push(...room.kick(hostDevice, guestA))
 

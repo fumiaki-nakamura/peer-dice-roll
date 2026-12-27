@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DiceCount } from '../../shared/DiceCount'
 import { expectDomainError } from '../../shared/__tests__/expectDomainError'
 import { OutcomeGenerator } from '../OutcomeGenerator'
-import { BagMethod, UniformMethod } from '../OutcomeMethod'
+import { BagMethod, HybridMethod, UniformMethod } from '../OutcomeMethod'
 import { countOutcomes } from './countOutcomes'
 import { seededRandom, sequenceRandom } from './fakeRandom'
 
@@ -143,6 +143,46 @@ describe('OutcomeGenerator（バッグ）', () => {
       expect(generator.method).toEqual({ kind: 'uniform' })
       expect(generator.bagRemainingCount).toBeNull()
     })
+  })
+})
+
+describe('OutcomeGenerator（ハイブリッド）', () => {
+  it('決めた割合だけ袋から引き、残りは一様ランダムで決める（一様の回は袋を減らさない）', () => {
+    // 組数を多くして、途中で補充されないようにする（36 × 100 = 3,600）
+    const generator = new OutcomeGenerator(
+      HybridMethod.create({ bagPercent: 70, setCount: 100 }),
+      seededRandom(1),
+    )
+    drawMany(generator, two, 2000)
+
+    const drawn = 3600 - generator.bagRemainingCount!
+    expect(drawn / 2000).toBeGreaterThan(0.66)
+    expect(drawn / 2000).toBeLessThan(0.74)
+  })
+
+  it('100% なら必ず袋から引き、0% なら袋を使わない', () => {
+    const all = new OutcomeGenerator(HybridMethod.create({ bagPercent: 100 }), seededRandom(1))
+    expect(new Set(drawMany(all, two, 36).map((outcome) => outcome.faces.join())).size).toBe(36)
+
+    const none = new OutcomeGenerator(HybridMethod.create({ bagPercent: 0 }), seededRandom(1))
+    drawMany(none, two, 36)
+    expect(none.bagRemainingCount).toBeNull()
+  })
+
+  it('5個以上は、一様ランダムを選ぶ回でも拒否する（O-1）', () => {
+    const generator = new OutcomeGenerator(HybridMethod.create({ bagPercent: 0 }), seededRandom(1))
+
+    expectDomainError(() => generator.next(DiceCount.of(5)), 'BAG_DICE_LIMIT')
+  })
+
+  it('作り直しても、割合と袋の続きを引き継ぐ', () => {
+    const original = new OutcomeGenerator(HybridMethod.create(), seededRandom(3))
+    drawMany(original, two, 10)
+
+    const restored = OutcomeGenerator.restore(JSON.parse(JSON.stringify(original.snapshot())))
+
+    expect(restored.method).toEqual(original.method)
+    expect(restored.snapshot()).toEqual(original.snapshot())
   })
 })
 

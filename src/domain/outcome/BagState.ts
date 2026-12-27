@@ -48,7 +48,7 @@ function shuffle(items: unknown[], rng: RandomSource): void {
 }
 
 /** バッグ方式で振れるダイス数か（O-1）。 */
-function requireBagDiceCount(diceCount: DiceCount): void {
+export function requireBagDiceCount(diceCount: DiceCount): void {
   if (diceCount > BagMethod.MAX_DICE_COUNT) {
     throw new DomainError(
       'BAG_DICE_LIMIT',

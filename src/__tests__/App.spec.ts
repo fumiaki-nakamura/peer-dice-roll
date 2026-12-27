@@ -450,7 +450,7 @@ describe('App', () => {
     expect(wrapper.text()).toContain('Roll the dice')
   })
 
-  it('履歴の公開を「ゲームを終えるまで隠す」にすると、ゲーム中は履歴を隠し、いま振った結果は見せる（UC-38・R-27）', async () => {
+  it('履歴の公開は既定で「ゲームを終えるまで隠す」。ゲーム中は履歴を隠し、いま振った結果は見せる（UC-38・R-27）', async () => {
     const { context } = createDevice(new FakeNetwork(), { id: 1, name: 'たろう' })
     const { wrapper } = mountApp(context)
     await flushPromises()
@@ -459,7 +459,9 @@ describe('App', () => {
 
     const hostSession = await context.openRoom()
     await flushPromises()
-    await wrapper.find('select.history-visibility').setValue('afterGame')
+    expect((wrapper.find('select.history-visibility').element as HTMLSelectElement).value).toBe(
+      'afterGame',
+    )
     expect(hostSession.service.roomState.historyVisibility).toBe('afterGame')
 
     await vi.waitFor(() => expect(hostSession.service.isReady).toBe(true))
@@ -514,9 +516,48 @@ describe('App', () => {
     expect(solo.outcomeMethod).toMatchObject({ setCount: 100 })
     expect((wrapper.find('input.bag-set-count').element as HTMLInputElement).value).toBe('100')
 
+    // 「ランダム＋バッグ」（ハイブリッド）は、袋の設定を引き継ぎ、割合も変えられる
+    await wrapper.find('select.outcome-method').setValue('hybrid')
+    expect(solo.outcomeMethod).toMatchObject({ kind: 'hybrid', bagPercent: 70, setCount: 100 })
+    await wrapper.find('input.bag-percent').setValue('40')
+    expect(solo.outcomeMethod).toMatchObject({ kind: 'hybrid', bagPercent: 40, setCount: 100 })
+    expect(wrapper.find('.settings select').findAll('option')).toHaveLength(4)
+
     await wrapper.find('select.outcome-method').setValue('uniform')
     expect(solo.outcomeMethod.kind).toBe('uniform')
     expect(wrapper.find('.bag-params').exists()).toBe(false)
+  })
+
+  it('出目方式の「？」から説明を開ける。Esc では説明だけを閉じる（UC-14）', async () => {
+    const { context } = createDevice(new FakeNetwork(), { id: 1, name: 'たろう' })
+    const { wrapper } = mountApp(context)
+    await flushPromises()
+    const tab = wrapper.findAll('nav button').find((button) => button.text() === 'ダイス設定')
+    await tab!.trigger('click')
+    const layer = wrapper.find('.settings').element.closest('.sheet-layer') as HTMLElement
+
+    expect(
+      wrapper
+        .find('select.outcome-method')
+        .findAll('option')
+        .map((option) => option.text()),
+    ).toEqual(['ランダム', 'バッグ', 'ランダム＋バッグ'])
+    expect(wrapper.find('.outcome-help').exists()).toBe(false)
+    await wrapper.find('.outcome-help-button').trigger('click')
+    expect(wrapper.findAll('.outcome-help h3').map((heading) => heading.text())).toEqual([
+      'ランダム',
+      'バッグ',
+      'ランダム＋バッグ',
+      '細かい設定',
+    ])
+
+    await wrapper.find('.outcome-help').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.outcome-help').exists()).toBe(false)
+    expect(layer.style.display).not.toBe('none')
+
+    await wrapper.find('.outcome-help-button').trigger('click')
+    await wrapper.find('.outcome-help .close').trigger('click')
+    expect(wrapper.find('.outcome-help').exists()).toBe(false)
   })
 
   it('ゲストにも出目方式の種類を見せる（Q-15）', async () => {
@@ -527,14 +568,14 @@ describe('App', () => {
     await guest.context.joinRoom(hostSession.invitation!)
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.find('.status .outcome-method').text()).toContain('一様ランダム')
+      expect(wrapper.find('.status .outcome-method').text()).toBe('出目方式: ランダム')
     })
 
     hostSession.changeOutcomeMethod(BagMethod.create())
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.find('.status .outcome-method').text()).toContain('バッグ')
+      expect(wrapper.find('.status .outcome-method').text()).toBe('出目方式: バッグ')
     })
     // ゲストは変えられない
     expect(wrapper.find('select.outcome-method').exists()).toBe(false)
@@ -843,6 +884,7 @@ describe('App', () => {
       installer: { guide: 'ios', subscribe: () => () => {}, prompt: async () => false },
     })
     const hostSession = await context.openRoom()
+    hostSession.service.changeHistoryVisibility('always')
     await vi.waitFor(() => expect(hostSession.service.isReady).toBe(true))
     hostSession.service.startGame()
     hostSession.service.roll(hostSession.service.roomState.players[0]!.playerId)

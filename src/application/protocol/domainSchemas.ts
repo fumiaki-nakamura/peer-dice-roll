@@ -70,7 +70,7 @@ export const rollRecordSchema: v.GenericSchema<unknown, RollRecord> = v.object({
   round: v.nullable(integerAtLeast(1)),
   replaces: v.nullable(rollIdSchema),
   outcome: diceOutcomeSchema,
-  methodKind: v.picklist(['uniform', 'bag']),
+  methodKind: v.picklist(['uniform', 'bag', 'hybrid']),
   trajectory: v.object({ hostSessionId: hostSessionIdSchema, trajectoryId: trajectoryIdSchema }),
   chainHash: stateHashSchema,
 })
@@ -90,7 +90,7 @@ const diceSettingsSchema = v.object({
 })
 
 const historyVisibilitySchema = v.picklist(['always', 'afterGame'])
-const outcomeMethodKindSchema = v.picklist(['uniform', 'bag'])
+const outcomeMethodKindSchema = v.picklist(['uniform', 'bag', 'hybrid'])
 
 const turnStateSchema = v.object({
   currentPlayerId: playerIdSchema,

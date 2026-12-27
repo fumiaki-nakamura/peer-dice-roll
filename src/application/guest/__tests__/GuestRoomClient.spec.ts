@@ -107,7 +107,7 @@ describe('イベントとコマンド', () => {
     const { client, events } = await startGuest(ctx, guestA, 'はなこ')
 
     ctx.host.addPlayer()
-    ctx.host.changeHistoryVisibility('afterGame')
+    ctx.host.changeHistoryVisibility('always')
     await settle(ctx)
 
     expect(events).toEqual(['PlayerAdded', 'HistoryVisibilityChanged'])

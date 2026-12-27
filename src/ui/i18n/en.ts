@@ -66,8 +66,33 @@ export const en: Messages = {
   },
   settings: {
     outcomeMethod: 'Outcome method',
-    uniform: 'Uniform random',
-    bag: 'Bag (less streaky)',
+    uniform: 'Random',
+    bag: 'Bag',
+    hybrid: 'Random + Bag',
+    help: {
+      open: 'About the outcome methods',
+      title: 'About the outcome methods',
+      uniform1:
+        'Works like real dice. Every face is equally likely on every roll, and past rolls never affect the next one.',
+      uniform2:
+        'So the same total may come up several times in a row, or a total may not appear for a long time. This is natural and happens with real dice too.',
+      bag1: 'Imagine writing every combination of the dice on a card, putting the cards in a bag, and drawing one for each roll. Drawn cards are not put back. When the bag is empty, all the cards go back in and are shuffled.',
+      bag2: 'With 2 dice, for example, there are 36 combinations. With the initial settings, every 36 rolls give a total of 7 exactly 6 times, and totals of 2 and 12 exactly once each. You can’t tell the order, but the counts always match the odds, so luck evens out.',
+      bag3: 'On the other hand, someone who keeps count can guess the next roll more easily when few cards are left. Works with up to 4 dice.',
+      hybrid1:
+        'For each roll, either Random or Bag is chosen at the rate you set. At 70%, for example, about 7 out of 10 rolls are drawn from the bag, and the rest are random.',
+      hybrid2:
+        'Good when you want fewer streaks but still want the next roll to be hard to guess. Works with up to 4 dice.',
+      paramsTitle: 'Detailed settings',
+      bagPercent:
+        'For Random + Bag: how often a roll is drawn from the bag. Higher means fewer streaks; lower is closer to Random.',
+      bagSetCount:
+        'How many full sets of combinations go in the bag at the start. More sets make the next roll harder to guess, but short-term streaks become more likely.',
+      bagRefillThreshold:
+        'When this many cards or fewer remain, more are added and shuffled in before the next draw. At 0, cards are added only when the bag is empty. A higher number makes it harder to guess the next roll from what is left.',
+      bagRefillSetCount: 'How many full sets of combinations are added at each refill.',
+    },
+    bagPercent: 'Rolls decided by the bag (%)',
     bagSetCount: 'Sets in the bag',
     bagRefillThreshold: 'Refill when this many remain',
     bagRefillSetCount: 'Sets to refill',
@@ -154,8 +179,9 @@ export const en: Messages = {
     onBehalfOf: ' (by {name})',
     round: 'R{round}',
     method: {
-      uniform: 'Uniform',
+      uniform: 'Random',
       bag: 'Bag',
+      hybrid: 'Random + Bag',
     },
     headers: {
       sequenceNo: 'No.',
@@ -232,7 +258,7 @@ export const en: Messages = {
       NOT_READY: 'Preparing. Please wait a moment',
       FORBIDDEN: 'You cannot do that',
       NOT_JOINED: 'You are not in the room',
-      BAG_DICE_LIMIT: 'The bag method works with up to 4 dice',
+      BAG_DICE_LIMIT: 'Methods that use the bag work with up to 4 dice',
       INVALID_VALUE: 'The value is out of range',
     },
   },

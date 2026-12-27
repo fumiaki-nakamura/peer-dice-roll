@@ -2,14 +2,14 @@ import type { DiceCount } from '../shared/DiceCount'
 import { DiceOutcome } from '../shared/DiceOutcome'
 import { DieFace } from '../shared/DieFace'
 import { DomainError } from '../shared/DomainError'
-import { type BagSnapshot, BagState } from './BagState'
-import { type BagMethod, OutcomeMethod } from './OutcomeMethod'
+import { type BagSnapshot, BagState, requireBagDiceCount } from './BagState'
+import { type BagParams, OutcomeMethod } from './OutcomeMethod'
 import { type RandomSource, mathRandomSource, randomInt } from './RandomSource'
 
 /** 出目生成器の保存できる形。 */
 export type OutcomeSnapshot = {
   readonly method: OutcomeMethod
-  /** バッグ方式で、1回でも引いていれば袋の中身。 */
+  /** 袋を使う方式（バッグ・ハイブリッド）で、1回でも引いていれば袋の中身。 */
   readonly bag: BagSnapshot | null
 }
 
@@ -31,14 +31,14 @@ export class OutcomeGenerator {
 
   /**
    * 保存した状態から作り直す（ホストのリロード。06 の 4）。袋の中身も続きから使う。
-   * 袋があるのにバッグ方式でなければ `INVALID_VALUE` で拒否する。
+   * 袋があるのに袋を使わない方式なら `INVALID_VALUE` で拒否する。
    */
   static restore(
     snapshot: OutcomeSnapshot,
     rng: RandomSource = mathRandomSource,
   ): OutcomeGenerator {
-    if (snapshot.bag !== null && snapshot.method.kind !== 'bag') {
-      throw new DomainError('INVALID_VALUE', 'バッグ方式でないのに袋の中身がある')
+    if (snapshot.bag !== null && snapshot.method.kind === 'uniform') {
+      throw new DomainError('INVALID_VALUE', '袋を使わない方式なのに袋の中身がある')
     }
     const generator = new OutcomeGenerator(snapshot.method, rng)
     generator.bag = snapshot.bag === null ? null : BagState.restore(snapshot.bag)
@@ -56,14 +56,14 @@ export class OutcomeGenerator {
   }
 
   /**
-   * 袋の残りの数。バッグ方式でないか、まだ1回も引いていなければ `null`。
+   * 袋の残りの数。袋を使わない方式か、まだ1回も引いていなければ `null`。
    * ゲストには見せない（Q-23）。
    */
   get bagRemainingCount(): number | null {
     return this.bag?.remainingCount ?? null
   }
 
-  /** 出目の組を1つ作る。バッグ方式で5個以上なら `BAG_DICE_LIMIT` で拒否する（O-1）。 */
+  /** 出目の組を1つ作る。袋を使う方式で5個以上なら `BAG_DICE_LIMIT` で拒否する（O-1）。 */
   next(diceCount: DiceCount): DiceOutcome {
     const method = this.currentMethod
     switch (method.kind) {
@@ -71,6 +71,12 @@ export class OutcomeGenerator {
         return this.nextUniform(diceCount)
       case 'bag':
         return this.nextFromBag(method, diceCount)
+      case 'hybrid':
+        // 一様ランダムを選んだ回だけ振れてしまわないよう、選ぶ前に確かめる
+        requireBagDiceCount(diceCount)
+        return randomInt(this.rng, 100) < method.bagPercent
+          ? this.nextFromBag(method, diceCount)
+          : this.nextUniform(diceCount)
     }
   }
 
@@ -90,7 +96,7 @@ export class OutcomeGenerator {
     )
   }
 
-  private nextFromBag(method: BagMethod, diceCount: DiceCount): DiceOutcome {
+  private nextFromBag(method: BagParams, diceCount: DiceCount): DiceOutcome {
     let bag = this.bag
 
     // ダイス数が変わったら作り直す（O-2）。作れなければ（O-1）、前の袋はそのまま残す。

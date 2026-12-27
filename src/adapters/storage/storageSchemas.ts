@@ -15,7 +15,12 @@ import {
 } from '../../application/protocol/domainSchemas'
 import { RollHistory } from '../../domain/history/RollHistory'
 import { OutcomeGenerator, type OutcomeSnapshot } from '../../domain/outcome/OutcomeGenerator'
-import { BagMethod, type OutcomeMethod, UniformMethod } from '../../domain/outcome/OutcomeMethod'
+import {
+  BagMethod,
+  HybridMethod,
+  type OutcomeMethod,
+  UniformMethod,
+} from '../../domain/outcome/OutcomeMethod'
 
 /*
  * 保存したものを読むときのスキーマ。外に出すスキーマには、出力が保存の型に合うことを注記で確かめる。
@@ -52,6 +57,17 @@ const outcomeMethodSchema: v.GenericSchema<unknown, OutcomeMethod> = v.variant('
     }),
     v.check((method) => succeeds(() => BagMethod.create(method)), '不正なバッグの設定'),
     v.transform((method) => BagMethod.create(method)),
+  ),
+  v.pipe(
+    v.object({
+      kind: v.literal('hybrid'),
+      bagPercent: v.number(),
+      setCount: v.number(),
+      refillThreshold: v.number(),
+      refillSetCount: v.number(),
+    }),
+    v.check((method) => succeeds(() => HybridMethod.create(method)), '不正なハイブリッドの設定'),
+    v.transform((method) => HybridMethod.create(method)),
   ),
 ])
 

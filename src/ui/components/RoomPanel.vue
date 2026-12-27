@@ -3,6 +3,7 @@ import {
   Check,
   ChevronRight,
   Circle,
+  CircleQuestionMark,
   CircleOff,
   CircleStop,
   Crown,
@@ -27,7 +28,12 @@ import { useI18n } from 'vue-i18n'
 import type { AppMode } from '../../app/AppContext'
 import type { RollRecord } from '../../domain/history/RollRecord'
 import type { RenderQuality } from '../../application/ports/Storage'
-import { BagMethod, type OutcomeMethod, UniformMethod } from '../../domain/outcome/OutcomeMethod'
+import {
+  BagMethod,
+  HybridMethod,
+  OutcomeMethod,
+  UniformMethod,
+} from '../../domain/outcome/OutcomeMethod'
 import {
   type HistoryVisibility,
   type OutcomeMethodKind,
@@ -52,6 +58,7 @@ import DieFaceIcon from './DieFaceIcon.vue'
 import HistoryList from './HistoryList.vue'
 import IconButton from './IconButton.vue'
 import NameForm from './NameForm.vue'
+import OutcomeMethodHelp from './OutcomeMethodHelp.vue'
 import StatsChart from './StatsChart.vue'
 
 /** ルームの画面。プレイヤー一覧・ホストの操作・3D の演出と合計カード・振る・履歴。 */
@@ -173,26 +180,29 @@ const canEndTurn = computed(() => {
     current.pendingRoll !== 'reroll'
   )
 })
-/** 選べるダイス数。バッグ方式なら4個まで（O-1, UC-13）。 */
+/** 選べるダイス数。袋を使う方式なら4個まで（O-1, UC-13）。 */
 const diceCounts = computed(() => {
-  const max = room.value?.outcomeMethodKind === 'bag' ? BagMethod.MAX_DICE_COUNT : DiceCount.MAX
+  const max = room.value?.outcomeMethodKind === 'uniform' ? DiceCount.MAX : BagMethod.MAX_DICE_COUNT
   return Array.from({ length: max }, (_, i) => i + 1)
 })
 
-/** バッグ方式のパラメータ（ホストの画面で編集する分）。今の出目生成器の設定から始める。 */
-type BagParams = Omit<BagMethod, 'kind'>
-const DEFAULT_BAG: BagParams = { setCount: 1, refillThreshold: 0, refillSetCount: 1 }
-function bagParamsOf(mode: AppMode): BagParams {
+/** バッグとハイブリッドのパラメータ（ホストの画面で編集する分）。今の出目生成器の設定から始める。 */
+type MethodParams = Omit<HybridMethod, 'kind'>
+function bagParamsOf(mode: AppMode): MethodParams {
   const method = mode.kind === 'guest' ? null : mode.session.outcomeMethod
-  return method?.kind === 'bag'
-    ? {
-        setCount: method.setCount,
-        refillThreshold: method.refillThreshold,
-        refillSetCount: method.refillSetCount,
-      }
-    : DEFAULT_BAG
+  const { bagPercent, setCount, refillThreshold, refillSetCount } = HybridMethod.create(
+    method === null || method.kind === 'uniform'
+      ? {}
+      : {
+          bagPercent: method.kind === 'hybrid' ? method.bagPercent : undefined,
+          setCount: method.setCount,
+          refillThreshold: method.refillThreshold,
+          refillSetCount: method.refillSetCount,
+        },
+  )
+  return { bagPercent, setCount, refillThreshold, refillSetCount }
 }
-const bag = ref<BagParams>(bagParamsOf(props.mode))
+const bag = ref<MethodParams>(bagParamsOf(props.mode))
 watch(
   () => props.mode,
   (mode) => (bag.value = bagParamsOf(mode)),
@@ -252,25 +262,42 @@ function changeDiceCount(event: Event): Promise<void> {
   return perform(() => actions.value.changeDiceSettings({ diceCount, turnRule }))
 }
 
-/** 出目方式を変える（UC-14）。バッグなら、今のパラメータで作る。 */
-function changeOutcomeMethod(kind: OutcomeMethodKind): Promise<void> {
-  const method: OutcomeMethod =
-    kind === 'bag' ? BagMethod.create(bag.value) : UniformMethod.create()
-  return perform(() => actions.value.changeOutcomeMethod(method))
+/** 今のパラメータで、出目方式を作る。 */
+function outcomeMethodOf(kind: OutcomeMethodKind): OutcomeMethod {
+  switch (kind) {
+    case 'uniform':
+      return UniformMethod.create()
+    case 'bag':
+      return BagMethod.create(bag.value)
+    case 'hybrid':
+      return HybridMethod.create(bag.value)
+  }
 }
 
-/** バッグ方式のパラメータを1つ変える。範囲の外は、範囲の端に収める。 */
-function changeBagParam(key: keyof BagParams, event: Event): Promise<void> {
+/** 出目方式を変える（UC-14）。 */
+function changeOutcomeMethod(kind: OutcomeMethodKind): Promise<void> {
+  return perform(() => actions.value.changeOutcomeMethod(outcomeMethodOf(kind)))
+}
+
+/** 出目方式の説明を開いているか。 */
+const helpOpen = ref(false)
+
+const PARAM_RANGES: Record<keyof MethodParams, readonly [min: number, max: number]> = {
+  bagPercent: [HybridMethod.BAG_PERCENT_MIN, HybridMethod.BAG_PERCENT_MAX],
+  setCount: [BagMethod.SET_COUNT_MIN, BagMethod.SET_COUNT_MAX],
+  refillThreshold: [0, 6 ** BagMethod.MAX_DICE_COUNT * BagMethod.SET_COUNT_MAX],
+  refillSetCount: [BagMethod.SET_COUNT_MIN, BagMethod.SET_COUNT_MAX],
+}
+
+/** バッグ・ハイブリッドのパラメータを1つ変える。範囲の外は、範囲の端に収める。 */
+function changeBagParam(key: keyof MethodParams, event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const value = Math.round(Number(input.value))
-  const [min, max] =
-    key === 'refillThreshold'
-      ? [0, 6 ** BagMethod.MAX_DICE_COUNT * BagMethod.SET_COUNT_MAX]
-      : [BagMethod.SET_COUNT_MIN, BagMethod.SET_COUNT_MAX]
+  const [min, max] = PARAM_RANGES[key]
   const clamped = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : bag.value[key]
   input.value = String(clamped)
   bag.value = { ...bag.value, [key]: clamped }
-  return changeOutcomeMethod('bag')
+  return changeOutcomeMethod(room.value!.outcomeMethodKind)
 }
 
 function changeTurnRule(event: Event): Promise<void> {
@@ -489,9 +516,19 @@ function resetHistory(): Promise<void> {
             <option value="free">{{ i18n.t('settings.free') }}</option>
           </select>
         </label>
-        <label>
-          {{ i18n.t('settings.outcomeMethod') }}
+        <!-- 「？」を押しても選ぶ欄が反応しないよう、ボタンは label の外に置く -->
+        <div class="with-help">
+          <label for="outcome-method">{{ i18n.t('settings.outcomeMethod') }}</label>
+          <IconButton
+            class="outcome-help-button"
+            :label="i18n.t('settings.help.open')"
+            aria-haspopup="dialog"
+            @click="helpOpen = true"
+          >
+            <CircleQuestionMark />
+          </IconButton>
           <select
+            id="outcome-method"
             class="outcome-method"
             :value="room.outcomeMethodKind"
             @change="
@@ -500,10 +537,23 @@ function resetHistory(): Promise<void> {
           >
             <option value="uniform">{{ i18n.t('settings.uniform') }}</option>
             <option value="bag">{{ i18n.t('settings.bag') }}</option>
+            <option value="hybrid">{{ i18n.t('settings.hybrid') }}</option>
           </select>
-        </label>
-        <!-- バッグ方式のパラメータ（O-3） -->
-        <div v-if="room.outcomeMethodKind === 'bag'" class="bag-params">
+        </div>
+        <!-- バッグとハイブリッドのパラメータ（O-3, O-4） -->
+        <div v-if="room.outcomeMethodKind !== 'uniform'" class="bag-params">
+          <label v-if="room.outcomeMethodKind === 'hybrid'">
+            {{ i18n.t('settings.bagPercent') }}
+            <input
+              class="bag-percent"
+              type="number"
+              inputmode="numeric"
+              :min="HybridMethod.BAG_PERCENT_MIN"
+              :max="HybridMethod.BAG_PERCENT_MAX"
+              :value="bag.bagPercent"
+              @change="changeBagParam('bagPercent', $event)"
+            />
+          </label>
           <label>
             {{ i18n.t('settings.bagSetCount') }}
             <input
@@ -554,6 +604,7 @@ function resetHistory(): Promise<void> {
         </label>
       </section>
     </BottomSheet>
+    <OutcomeMethodHelp v-if="helpOpen" @close="helpOpen = false" />
     <BottomSheet
       v-if="!solo"
       :open="sheet === 'players'"
@@ -809,6 +860,20 @@ function resetHistory(): Promise<void> {
   gap: 12px;
   align-items: center;
   justify-content: space-between;
+}
+
+.with-help {
+  display: flex;
+  align-items: center;
+}
+
+.with-help select {
+  margin-left: auto;
+}
+
+.outcome-help-button {
+  color: var(--muted);
+  border: none;
 }
 
 .settings input {

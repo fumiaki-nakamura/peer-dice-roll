@@ -130,7 +130,10 @@ package "出目決定 (Dice Outcome)" {
     refillSetCount: number
   }
   class HybridMethod <<ValueObject>> {
-    weights: Weighted<UniformMethod | BagMethod>[]
+    bagPercent: 0..100
+    setCount: 1..100
+    refillThreshold: number
+    refillSetCount: number
   }
 
   class BagState <<Entity>> {
@@ -360,10 +363,10 @@ RollService ..> RollHistory : 4. append
 
 | # | ルール |
 |---|---|
-| O-1 | バッグ方式はダイス数4個まで（6^4 = 1,296通り）。5個以上ではバッグを含む方式を選べない |
+| O-1 | バッグ方式はダイス数4個まで（6^4 = 1,296通り）。5個以上ではバッグを含む方式（バッグ・ハイブリッド）を選べない |
 | O-2 | ダイス数や方式を変えたら、バッグは作り直す（残りは捨てる） |
 | O-3 | バッグの残りが補充の閾値以下になったら、引く前に補充する。袋が空のまま引くことはない |
-| O-4 | ハイブリッドの重みは0以上で、合計が0より大きい |
+| O-4 | ハイブリッドは、振るたびに「バッグで決める割合」（0〜100% の整数。既定は 70%）でバッグか一様ランダムを選ぶ。一様ランダムで決めた回は、袋を減らさない |
 | O-5 | 乱数源（`RandomSource`）は差し替えられるようにする（テストで結果を固定するため） |
 
 ### TrajectoryPool
