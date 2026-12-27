@@ -31,6 +31,8 @@ export type RoomActions = {
   requestReroll(): Promise<ActionResult>
   grantExtraRoll(): Promise<ActionResult>
   revertTurn(): Promise<ActionResult>
+  /** 手番順の並び替え（UC-18）。全プレイヤーを並べた順を渡す。 */
+  reorder(playerIds: readonly PlayerId[]): Promise<ActionResult>
   kick(deviceId: DeviceId): Promise<ActionResult>
   changeDiceSettings(settings: DiceSettings): Promise<ActionResult>
   changeHistoryVisibility(visibility: HistoryVisibility): Promise<ActionResult>
@@ -58,6 +60,7 @@ export function roomActions(mode: AppMode): RoomActions {
       requestReroll: forbidden,
       grantExtraRoll: forbidden,
       revertTurn: forbidden,
+      reorder: forbidden,
       kick: forbidden,
       changeDiceSettings: forbidden,
       changeHistoryVisibility: forbidden,
@@ -82,6 +85,7 @@ export function roomActions(mode: AppMode): RoomActions {
     requestReroll: () => run(() => service.requestReroll()),
     grantExtraRoll: () => run(() => service.grantExtraRoll()),
     revertTurn: () => run(() => service.revertTurn()),
+    reorder: (playerIds) => run(() => service.reorder(playerIds)),
     kick: (deviceId) => run(() => service.kick(deviceId)),
     changeDiceSettings: (settings) => run(() => service.changeDiceSettings(settings)),
     changeHistoryVisibility: (visibility) => run(() => service.changeHistoryVisibility(visibility)),

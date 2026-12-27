@@ -246,10 +246,12 @@ export class Room {
     return this.record({ type: 'PresenceChanged', deviceId, presence })
   }
 
-  /** ホストが手番順を並び替える（UC-18）。ゲーム開始前だけ（R-10, R-20）。全プレイヤーを並べた順を渡す。 */
+  /**
+   * ホストが手番順を並び替える（UC-18）。ホストだけ（R-10）。全プレイヤーを並べた順を渡す。
+   * ゲーム中もできる。今の手番・ラウンドは変えず、次に手番が移るときから新しい順で進む（R-28）。
+   */
   reorder(actor: DeviceId, playerIds: readonly PlayerId[]): readonly StampedRoomEvent[] {
     this.requireHost(actor)
-    this.requireLobby()
 
     const current = this.current.players.map((player) => player.playerId)
     const isPermutation =

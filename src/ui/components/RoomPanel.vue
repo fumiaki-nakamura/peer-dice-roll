@@ -8,6 +8,7 @@ import {
   Crown,
   Dices,
   Flag,
+  GripVertical,
   Hourglass,
   Pencil,
   Play,
@@ -39,6 +40,7 @@ import type { DeviceId } from '../../domain/shared/DeviceId'
 import type { PlayerId } from '../../domain/shared/PlayerId'
 import type { PlayerName } from '../../domain/shared/PlayerName'
 import { type ActionResult, roomActions } from '../composables/roomActions'
+import { useDragSort } from '../composables/useDragSort'
 import { useUiServices } from '../context'
 import type { RoomView } from '../composables/useRoom'
 import { errorMessage } from '../messages'
@@ -218,6 +220,18 @@ async function roll(): Promise<void> {
   }
   selected.value = null
 }
+
+/** 手番順の並び替え（UC-18）。ホストだけで、ゲーム中もできる（R-28）。 */
+const canReorder = computed(
+  () => isHost.value && !solo.value && (room.value?.players.length ?? 0) > 1,
+)
+const sorting = useDragSort<PlayerId>(
+  () => room.value?.players.map((player) => player.playerId) ?? [],
+  (playerIds) => void perform(() => actions.value.reorder(playerIds)),
+)
+const { draggingId } = sorting
+// ドラッグの途中でシートが閉じたら、並び替えをやめる
+watch(() => props.sheet, sorting.cancel)
 
 /** ゲームを始める。始まったら、ダイスが見えるようにシートを閉じる。 */
 async function startGame(): Promise<void> {
@@ -553,16 +567,31 @@ function resetHistory(): Promise<void> {
 
       <!-- プレイヤー一覧（UC-06） -->
       <section v-if="!solo" class="players">
-        <ul>
+        <ul :class="{ sorting: draggingId !== null }">
           <!-- 状態はアイコンと色で示し、色だけに頼らず形も変える（07 の U-2）。読み上げ用の名前も付ける -->
           <li
-            v-for="player in room.players"
+            v-for="(player, index) in room.players"
             :key="player.playerId"
+            :style="sorting.rowStyle(index)"
             :class="{
+              dragging: draggingId === player.playerId,
               current: turn?.currentPlayerId === player.playerId,
               offline: presenceOf(player.deviceId) === 'offline',
             }"
           >
+            <!-- 並び替えのつまみ（07 の U-1） -->
+            <IconButton
+              v-if="canReorder"
+              class="reorder"
+              :label="i18n.t('room.reorder', { name: player.name })"
+              @pointerdown="sorting.start($event, player.playerId)"
+              @pointermove="sorting.move"
+              @pointerup="sorting.end"
+              @pointercancel="sorting.cancel"
+              @keydown="sorting.onKeydown($event, player.playerId)"
+            >
+              <GripVertical />
+            </IconButton>
             <!-- 手番: 矢印と、行のハイライト -->
             <span class="marker">
               <ChevronRight
@@ -787,6 +816,42 @@ function resetHistory(): Promise<void> {
 .players li.current {
   font-weight: bold;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* つまみは、触ったときにスクロールではなくドラッグにする */
+.players .reorder {
+  flex: none;
+  color: var(--muted);
+  cursor: grab;
+  border: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.players ul.sorting {
+  user-select: none;
+}
+
+.players ul.sorting li:not(.dragging) {
+  transition: transform 150ms ease-out;
+}
+
+.players li.dragging {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.players li.dragging .reorder {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .players ul.sorting li:not(.dragging) {
+    transition: none;
+  }
 }
 
 .players li.offline .name {

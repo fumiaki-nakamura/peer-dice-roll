@@ -56,6 +56,7 @@ export const ja = {
     offline: 'オフライン',
     addPlayer: 'プレイヤーを追加',
     removePlayer: '外す',
+    reorder: '{name} の順番を変える（ドラッグか上下キー）',
     kick: '退室させる',
     kickConfirm: '{name} の端末をルームから外します。',
     lobby: 'ゲーム開始前',

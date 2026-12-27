@@ -6,7 +6,7 @@ import type { PlayerName } from '../shared/PlayerName'
 import type { RollId } from '../shared/RollId'
 import type { RoomId } from '../shared/RoomId'
 
-/** ゲームの段階。顔ぶれ（入退室・複製・手番順）を変えられるのはゲーム開始前だけ（R-20）。 */
+/** ゲームの段階。顔ぶれ（入退室・複製）を変えられるのはゲーム開始前だけ（R-20）。 */
 export type RoomPhase = 'lobby' | 'playing'
 
 /** 端末の接続状態。その端末のプレイヤー全員に当てはまる。 */

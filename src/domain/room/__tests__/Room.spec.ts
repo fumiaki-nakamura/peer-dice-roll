@@ -420,12 +420,40 @@ describe('Room.reorder', () => {
     expectDomainError(() => room.reorder(hostDevice, [taro!, hanako!, stranger]), 'INVALID_VALUE')
   })
 
-  it('ホストだけ（R-10）。ゲーム中はできない（R-20）', () => {
+  it('ホストだけ（R-10）', () => {
     const room = roomWithThreePlayers()
     const order = room.state.players.map((player) => player.playerId).reverse()
 
     expectDomainError(() => room.reorder(guestA, order), 'FORBIDDEN')
-    expectDomainError(() => playing(room).reorder(hostDevice, order), 'GAME_IN_PROGRESS')
+  })
+
+  it('ゲーム中もできる。今の手番とラウンドは変えず、次から新しい順で進む（R-28）', () => {
+    const room = roomWithThreePlayers()
+    const [taro, hanako, jiro] = room.state.players.map((player) => player.playerId)
+    room.startGame(hostDevice)
+    const before = room.state.turn
+
+    room.reorder(hostDevice, [taro!, jiro!, hanako!])
+    expect(room.state.turn).toEqual(before)
+
+    room.skipTurn(hostDevice)
+    expect(room.state.turn).toMatchObject({ currentPlayerId: jiro, round: 1 })
+    room.skipTurn(hostDevice)
+    expect(room.state.turn).toMatchObject({ currentPlayerId: hanako, round: 1 })
+    room.skipTurn(hostDevice)
+    expect(room.state.turn).toMatchObject({ currentPlayerId: taro, round: 2 })
+  })
+
+  it('手番が移った後に並び替えても、手番は直前のプレイヤーに戻せる（R-18, R-28）', () => {
+    const room = roomWithThreePlayers()
+    const [taro, hanako, jiro] = room.state.players.map((player) => player.playerId)
+    room.startGame(hostDevice)
+    room.skipTurn(hostDevice)
+
+    room.reorder(hostDevice, [hanako!, jiro!, taro!])
+    room.revertTurn(hostDevice)
+
+    expect(room.state.turn).toMatchObject({ currentPlayerId: taro, round: 1 })
   })
 })
 

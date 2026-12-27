@@ -55,6 +55,7 @@ export const en: Messages = {
     offline: 'Offline',
     addPlayer: 'Add a player',
     removePlayer: 'Remove',
+    reorder: 'Move {name} (drag or use the up/down keys)',
     kick: 'Remove from the room',
     kickConfirm: "Remove {name}'s device from the room.",
     lobby: 'Before the game',

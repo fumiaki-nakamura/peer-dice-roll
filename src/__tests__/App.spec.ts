@@ -683,6 +683,57 @@ describe('App', () => {
     expect(rows()[0]!.find('.presence svg').classes()).toContain('lucide-circle')
   })
 
+  it('ホストは、ゲーム開始前もゲーム中も、つまみのドラッグか上下キーで手番順を変えられる。ゲストにはつまみを出さない（UC-18・R-28）', async () => {
+    const network = new FakeNetwork()
+    const { context } = createDevice(network, { id: 1, name: 'たろう' })
+    const { wrapper } = mountApp(context)
+    const hostSession = await context.openRoom()
+    const guest = createDevice(network, { id: 2, name: 'はなこ' })
+    const { wrapper: guestWrapper } = mountApp(guest.context)
+    await guest.context.joinRoom(hostSession.invitation!)
+    hostSession.service.addPlayer()
+    const namesIn = (target: VueWrapper) =>
+      target.findAll('.players li .name').map((name) => name.text())
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(namesIn(guestWrapper)).toEqual(['たろう', 'はなこ', 'たろう(2)'])
+    })
+    expect(guestWrapper.find('.players .reorder').exists()).toBe(false)
+
+    /** `from` 番目のつまみを、縦に `distance` だけドラッグする。行の高さは 44px とする。 */
+    const drag = async (from: number, distance: number, finish: 'pointerup' | 'pointercancel') => {
+      wrapper.findAll('.players li').forEach((row, index) => {
+        row.element.getBoundingClientRect = () => new DOMRect(0, index * 44, 300, 44)
+      })
+      const handle = wrapper.findAll('.players .reorder')[from]!
+      handle.element.setPointerCapture = vi.fn()
+      await handle.trigger('pointerdown', { button: 0, pointerId: 1, clientY: 0 })
+      await handle.trigger('pointermove', { pointerId: 1, clientY: distance })
+      expect(wrapper.findAll('.players li')[from]!.classes()).toContain('dragging')
+      await handle.trigger(finish, { pointerId: 1, clientY: distance })
+      await flushPromises()
+      expect(wrapper.find('.players li.dragging').exists()).toBe(false)
+    }
+
+    await drag(0, 60, 'pointercancel')
+    expect(namesIn(wrapper)).toEqual(['たろう', 'はなこ', 'たろう(2)'])
+    await drag(2, -100, 'pointerup')
+    expect(namesIn(wrapper)).toEqual(['たろう(2)', 'たろう', 'はなこ'])
+
+    // ゲーム中も、今の手番は変えずに並び替えられる
+    hostSession.service.startGame()
+    await flushPromises()
+    const turn = hostSession.service.roomState.turn
+    await wrapper.findAll('.players .reorder')[2]!.trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
+    expect(namesIn(wrapper)).toEqual(['たろう(2)', 'はなこ', 'たろう'])
+    expect(hostSession.service.roomState.turn).toEqual(turn)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(namesIn(guestWrapper)).toEqual(['たろう(2)', 'はなこ', 'たろう'])
+    })
+  })
+
   it('ルームの状態の行は、項目を分けて並べ、言語に依存する区切りの記号を使わない', async () => {
     const { context } = createDevice(new FakeNetwork(), { id: 1, name: 'たろう' })
     const { wrapper } = mountApp(context)
