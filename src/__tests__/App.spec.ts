@@ -505,7 +505,7 @@ describe('App', () => {
     // 5個以上ではバッグにできない
     await wrapper.find('.settings select').setValue('6')
     await wrapper.find('select.outcome-method').setValue('bag')
-    expect(wrapper.find('.room-panel .error').text()).toContain('ダイス4個まで')
+    expect(wrapper.find('.error-toast').text()).toContain('ダイス4個まで')
     expect(solo.outcomeMethod.kind).toBe('uniform')
 
     await wrapper.find('.settings select').setValue('2')
@@ -1236,7 +1236,7 @@ describe('App', () => {
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.find('.error').text()).toContain('接続できませんでした')
+      expect(wrapper.find('.error-toast').text()).toContain('接続できませんでした')
     })
     expect((wrapper.find('form.join input').element as HTMLInputElement).value).toBe(link)
     expect(context.mode.kind).toBe('solo')
@@ -1249,7 +1249,9 @@ describe('App', () => {
     await wrapper.find('form.join input').setValue('https://example.com/')
     await wrapper.find('form.join').trigger('submit')
 
-    expect(wrapper.find('.error').text()).toContain('招待リンクではありません')
+    expect(wrapper.find('.error-toast').text()).toContain('招待リンクではありません')
     expect(context.mode.kind).toBe('solo')
+    await wrapper.find('.close-toast').trigger('click')
+    expect(wrapper.find('.error-toast').exists()).toBe(false)
   })
 })

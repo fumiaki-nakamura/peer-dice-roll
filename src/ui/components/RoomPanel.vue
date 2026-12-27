@@ -72,9 +72,10 @@ const props = defineProps<{
   /** 開いているシート。 */
   sheet: SheetName | null
 }>()
-const emit = defineEmits<{ closeSheet: [] }>()
+const emit = defineEmits<{ closeSheet: []; error: [message: string | null] }>()
 
 const i18n = useI18n()
+/** 直前の操作が失敗した理由。表示は画面の側（`ErrorToast`）で行う。 */
 const error = ref<string | null>(null)
 /** フリーで端末に2人以上いるときに選んだプレイヤー（端末の画面だけの状態。04 の 3.1）。 */
 const selected = ref<PlayerId | null>(null)
@@ -211,6 +212,7 @@ watch(
 async function perform(action: () => Promise<ActionResult>): Promise<void> {
   const result = await action()
   error.value = result.ok ? null : errorMessage(i18n, result.code)
+  emit('error', error.value)
 }
 
 function confirmed(message: string): boolean {
@@ -399,7 +401,6 @@ function resetHistory(): Promise<void> {
 
 <template>
   <div v-if="room !== null" class="room-panel">
-    <p v-if="error !== null" class="error" role="alert">{{ error }}</p>
     <!-- 項目は、すき間を空けて並べる（区切りの記号は言語に依存させない） -->
     <p class="status">
       <span v-if="!solo" class="phase">{{ i18n.t(lobby ? 'room.lobby' : 'room.playing') }}</span>
@@ -513,7 +514,6 @@ function resetHistory(): Promise<void> {
       v-if="isHost && (lobby || solo)"
       :open="sheet === 'dice'"
       :title="i18n.t('tabs.dice')"
-      :error="error"
       @close="emit('closeSheet')"
     >
       <!-- 設定: ゲーム開始前とソロだけ（R-25） -->
@@ -624,7 +624,6 @@ function resetHistory(): Promise<void> {
       v-if="!solo"
       :open="sheet === 'players'"
       :title="i18n.t('tabs.players')"
-      :error="error"
       @close="emit('closeSheet')"
     >
       <!--
@@ -761,7 +760,6 @@ function resetHistory(): Promise<void> {
     <BottomSheet
       :open="sheet === 'history'"
       :title="i18n.t('history.title')"
-      :error="error"
       docked
       @close="emit('closeSheet')"
     >

@@ -24,6 +24,7 @@ import { TransportError } from './application/ports/Transport'
 import { DomainError } from './domain/shared/DomainError'
 import BottomSheet from './ui/components/BottomSheet.vue'
 import CreditsDialog from './ui/components/CreditsDialog.vue'
+import ErrorToast from './ui/components/ErrorToast.vue'
 import IconButton from './ui/components/IconButton.vue'
 import InstallGuideDialog from './ui/components/InstallGuideDialog.vue'
 import InvitePanel from './ui/components/InvitePanel.vue'
@@ -48,7 +49,12 @@ const view = useRoomView(mode)
 const preferences = shallowRef(context.preferences.load())
 const editingName = ref(preferences.value.playerName === '')
 const busy = ref(false)
-const error = ref<string | null>(null)
+/** 操作が失敗した理由。`id` は知らせるたびに変え、同じ文言でも出し直す。 */
+const error = ref<{ readonly id: number; readonly message: string } | null>(null)
+let lastErrorId = 0
+function showError(message: string | null): void {
+  error.value = message === null ? null : { id: ++lastErrorId, message }
+}
 const joinUrl = ref('')
 /** 開いているシート（07 の U-9）。 */
 const sheet = ref<SheetName | null>(null)
@@ -172,7 +178,7 @@ async function saveName(name: string): Promise<void> {
   if (current.kind === 'solo' && primary !== undefined && primary.name !== name.trim()) {
     const result = await roomActions(current).rename(primary.playerId, name)
     if (!result.ok) {
-      error.value = errorMessage(i18n, result.code)
+      showError(errorMessage(i18n, result.code))
     }
   }
 }
@@ -204,7 +210,7 @@ async function changeLocale(choice: Locale | null): Promise<void> {
     await ensureMessages(i18n, locale)
   } catch (caught) {
     console.debug('[p2pdice] 言語の文言を読み込めなかった', caught)
-    error.value = i18n.t('preferences.languageLoadFailed')
+    showError(i18n.t('preferences.languageLoadFailed'))
     return
   }
   // 読み込んでいる間に別の言語を選んでいたら、前の選択では切り替えない
@@ -224,11 +230,11 @@ function changeRenderQuality(choice: RenderQuality | null): void {
 /** 時間のかかる操作（接続など）を実行し、失敗したら理由を表示する。 */
 async function attempt(task: () => Promise<unknown>): Promise<void> {
   busy.value = true
-  error.value = null
+  showError(null)
   try {
     await task()
   } catch (caught) {
-    error.value = errorMessage(i18n, codeOf(caught))
+    showError(errorMessage(i18n, codeOf(caught)))
   } finally {
     busy.value = false
   }
@@ -250,7 +256,7 @@ function codeOf(caught: unknown): string {
 
 function openRoom(): void {
   if (preferences.value.playerName === '') {
-    error.value = i18n.t('name.required')
+    showError(i18n.t('name.required'))
     return
   }
   void attempt(() => context.openRoom())
@@ -259,11 +265,11 @@ function openRoom(): void {
 function join(): void {
   const invitation = Invitation.fromUrl(joinUrl.value.trim())
   if (invitation === null) {
-    error.value = i18n.t('room.invalidInvitation')
+    showError(i18n.t('room.invalidInvitation'))
     return
   }
   if (preferences.value.playerName === '') {
-    error.value = i18n.t('name.required')
+    showError(i18n.t('name.required'))
     return
   }
   void attempt(() => context.joinRoom(invitation))
@@ -292,7 +298,7 @@ async function leave(): Promise<void> {
   if (result.ok) {
     context.returnToSolo()
   } else {
-    error.value = errorMessage(i18n, result.code)
+    showError(errorMessage(i18n, result.code))
   }
 }
 
@@ -370,8 +376,6 @@ onMounted(() => {
       />
     </section>
 
-    <!-- ルームのシートを開いている間は、シートの中に出す -->
-    <p v-if="error !== null && sheet !== 'room'" class="error" role="alert">{{ error }}</p>
     <!-- ルームを開き直すときは、前の登録が消えるまで待つことがある（06 の 4。最大60秒） -->
     <p v-if="busy && sheet !== 'room'" class="muted busy" role="status">
       {{ i18n.t('room.connecting') }}
@@ -392,6 +396,7 @@ onMounted(() => {
       :render-quality="renderQuality"
       :sheet="sheet"
       @close-sheet="closeSheet"
+      @error="showError"
     />
 
     <!-- 下のタブ。ときどき使う操作を、シートで開く（07 の U-9）。履歴は画面を覆わないので、その間は隠して場所を空ける -->
@@ -419,7 +424,6 @@ onMounted(() => {
       v-if="pendingInvite === null"
       :open="sheet === 'room'"
       :title="i18n.t('tabs.room')"
-      :error="error"
       @close="closeSheet"
     >
       <p v-if="busy" class="muted busy" role="status">{{ i18n.t('room.connecting') }}</p>
@@ -485,7 +489,6 @@ onMounted(() => {
     <BottomSheet
       :open="sheet === 'preferences'"
       :title="i18n.t('preferences.title')"
-      :error="error"
       @close="closeSheet"
     >
       <PreferencesPanel
@@ -537,6 +540,14 @@ onMounted(() => {
         </template>
       </div>
     </div>
+
+    <!-- 操作が失敗した理由（07 の U-10）。画面の高さを使わないよう、重ねて出す -->
+    <ErrorToast
+      v-if="error !== null"
+      :key="error.id"
+      :message="error.message"
+      @close="showError(null)"
+    />
 
     <CreditsDialog v-if="showingCredits" @close="showingCredits = false" />
 

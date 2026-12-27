@@ -11,8 +11,6 @@ import IconButton from './IconButton.vue'
 const props = defineProps<{
   open: boolean
   title: string
-  /** シートの中の操作が失敗した理由（シートの下に隠れないよう、ここに出す）。 */
-  error?: string | null
   /** 画面を覆わず、置いた場所に並べる。上のダイスを見ながら使うシート（履歴）で使う。 */
   docked?: boolean
 }>()
@@ -67,7 +65,6 @@ onScopeDispose(() => window.removeEventListener('keydown', onKeydown))
           <X />
         </IconButton>
       </div>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="sheet-body"><slot /></div>
     </section>
   </div>
