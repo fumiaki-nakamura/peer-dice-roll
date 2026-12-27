@@ -151,12 +151,18 @@ describe('表示の言語（07 の 4.6）', () => {
     const english = createAppI18n('en', en).global
     expect(english.t('connection.devices', { count: 1 }, 1)).toBe('1 device')
     expect(english.t('connection.devices', { count: 2 }, 2)).toBe('2 devices')
-    expect(english.t('stats.total', { count: 1 }, 1)).toBe('From 1 roll')
-    expect(english.t('stats.total', { count: 3 }, 3)).toBe('From 3 rolls')
+    expect(english.t('stats.total', { count: 1, dice: '2 dice' }, 1)).toBe(
+      'From 1 roll with 2 dice',
+    )
+    expect(
+      english.t('stats.total', { count: 3, dice: english.t('stats.dice', { count: 1 }, 1) }, 3),
+    ).toBe('From 3 rolls with 1 die')
 
     const japanese = createAppI18n('ja', ja).global
     expect(japanese.t('connection.devices', { count: 1 }, 1)).toBe('1台')
-    expect(japanese.t('stats.total', { count: 3 }, 3)).toBe('3 回の記録から')
+    expect(japanese.t('stats.total', { count: 3, dice: 'ダイス2個' }, 3)).toBe(
+      'ダイス2個で振った 3 回の記録から',
+    )
   })
 
   it('最初は起動時の言語の文言だけを持ち、ほかの言語は切り替える前に読み込む。読み込むのは1回だけ', async () => {

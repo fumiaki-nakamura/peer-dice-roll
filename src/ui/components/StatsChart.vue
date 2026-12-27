@@ -63,12 +63,18 @@ const peak = computed(() => bars.value.findIndex((bar) => bar.count === max.valu
 /** 下の目盛りは、多くても12個くらいにする（ダイス10個なら合計値は51通り）。 */
 const labelStep = computed(() => Math.ceil(bars.value.length / 12))
 
+/** 数えているダイスの数。ほかのダイス数の記録を数えないことを、さりげなく伝える。 */
+const diceLabel = computed(() => i18n.t('stats.dice', { count: props.diceCount }, props.diceCount))
 const readout = computed(() => {
   const index = active.value
   const bar = index === null ? undefined : bars.value[index]
   if (bar === undefined) {
     // 英語は1回なら単数形にする（3つ目の引数で単数と複数を選ぶ）
-    return i18n.t('stats.total', { count: stats.value.totalRolls }, stats.value.totalRolls)
+    return i18n.t(
+      'stats.total',
+      { count: stats.value.totalRolls, dice: diceLabel.value },
+      stats.value.totalRolls,
+    )
   }
   const percent = denominator.value === 0 ? 0 : Math.round((bar.count / denominator.value) * 100)
 
@@ -105,7 +111,9 @@ function select(next: Mode): void {
       </div>
     </div>
 
-    <p v-if="stats.totalRolls === 0" class="empty muted">{{ i18n.t('stats.empty') }}</p>
+    <p v-if="stats.totalRolls === 0" class="empty muted">
+      {{ i18n.t('stats.empty', { dice: diceLabel }) }}
+    </p>
     <template v-else>
       <!-- 指している棒の値（触れていなければ、数えた回数） -->
       <p class="readout" aria-live="polite">{{ readout }}</p>

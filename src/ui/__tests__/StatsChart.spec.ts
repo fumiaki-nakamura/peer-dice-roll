@@ -37,7 +37,7 @@ describe('StatsChart（UC-11）', () => {
       ]),
     )
 
-    expect(wrapper.find('.readout').text()).toBe('3 回の記録から')
+    expect(wrapper.find('.readout').text()).toBe('ダイス2個で振った 3 回の記録から')
     expect(wrapper.findAll('.column')).toHaveLength(11)
     expect(wrapper.findAll('.axis span').map((span) => span.text())).toEqual([
       '2',
