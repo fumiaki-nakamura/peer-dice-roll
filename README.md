@@ -1,35 +1,50 @@
-# peer-dice-roll
+# P2Pダイス
 
-This template should help get you started developing with Vue 3 in Vite.
+ブラウザだけで、離れた人とも同じダイスを振れるアプリです。アカウント登録もインストールも要りません。
+ルームを開いた人（ホスト）の端末と参加者の端末が直接つながり、全員の画面で同じダイスが同じように転がります。
 
-## Recommended IDE Setup
+**遊ぶ: <https://fumiaki-nakamura.github.io/peer-dice-roll/>**
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+_A peer-to-peer dice rolling app for the browser. Everyone in the room sees the same 3D dice roll the same way. The UI is available in Japanese and English; the documentation is in Japanese._
 
-## Recommended Browser Setup
+## できること
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+- 1〜10個のダイスを 3D で振る。1人でも、最大10台・10人のルームでも遊べる
+- 招待リンクか QR コードで参加する。1台の端末を何人かで回して使うこともできる
+- 出目の決め方を「ランダム」「バッグ」（偏りが小さい）「ランダム＋バッグ」から選ぶ
+- 手番の管理（順番制・フリー）、振り直し、手番順の並び替え
+- 履歴と、期待値つきの出目の統計。過去のロールをもう一度再生する。コピーと CSV の保存
+- ホーム画面に追加でき（PWA）、1人で振るだけならオフラインでも動く
 
-## Type Support for `.vue` Imports in TS
+## 使う前に知っておいてほしいこと
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+- 端末どうしをつなぐきっかけに、[PeerJS](https://peerjs.com/) の公開サーバを使います。回線によっては、つながらないことがあります
+- 端末どうしが直接通信する仕組み（WebRTC）のため、同じルームの相手の端末には、自分の IP アドレスが伝わります。招待リンクは、知っている人にだけ渡してください
+- 名前・履歴・設定は、それぞれの端末のブラウザに保存します。このアプリのためのサーバはありません
 
-## Customize configuration
+## 開発
 
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Vue 3・TypeScript・Vite で作っています。3D の描画は three.js、物理演算は cannon-es、通信は PeerJS です。
 
 Node.js は 24 を使う（`.node-version`。使える範囲は `package.json` の `engines`）。
 
 ```sh
 npm install
+npm run dev
 ```
+
+| コマンド | 内容 |
+|---|---|
+| `npm run dev` | 開発サーバを起動する |
+| `npm test` | テストを1回だけ実行する（`npm run test:watch` は変更を監視する） |
+| `npm run type-check` | 型検査 |
+| `npm run lint` | リント（直せるものは書き換える） |
+| `npm run format` | `src/` の整形 |
+| `npm run build` | 型検査と本番のビルド（下の環境変数が必須） |
+
+テストは `src/**/__tests__/*.spec.ts` に置く（開発用のスクリプトのテストは `scripts/**/__tests__/*.spec.ts`）。
+
+設計の資料は [docs/](./docs/README.md) にある。
 
 ふだん使う Node.js が別の版なら、[nodebrew](https://github.com/hokaccha/nodebrew) で、既定を変えずにこのプロジェクトだけ 24 で動かせる
 （`<version>` は `nodebrew ls-remote` で出る v24 の版）。
@@ -44,11 +59,7 @@ nodebrew exec <version> -- npm run dev
 （`file:./vendor/peer-ts-promise`）。ほかのリポジトリを用意しなくても、`npm install` だけで動く。
 ライブラリを新しくするときの手順と、どのコミットから作ったかは `vendor/peer-ts-promise/VENDORED.md` に書いてある。
 
-### Compile and Hot-Reload for Development
-
-```sh
-npm run dev
-```
+### スマホでの確認と HTTPS
 
 開発サーバは LAN に出す。カメラ（QR の読み取り）・クリップボード・画面のスリープ抑止は HTTPS でしか動かないので、
 [mkcert](https://github.com/FiloSottile/mkcert) があれば、LAN の IP アドレスの証明書を作って HTTPS で起動する（docs/domain/07 の 4.4）。
@@ -82,7 +93,7 @@ node scripts/packSound.ts <音声ファイル>
 
 素材だけを取り出されにくいように、詰めた形（`src/adapters/sound/impact.bin`）で置く。元の音声ファイルはリポジトリに入れない。
 
-### Type-Check, Compile and Minify for Production
+### 本番のビルド
 
 ビルドには `VITE_STORAGE_PREFIX`（保存のキーの接頭辞）が必須（docs/domain/07 の 4.2）。
 環境変数は `.env.local` などに書くか、コマンドの前に付ける。
@@ -102,26 +113,20 @@ VITE_STORAGE_PREFIX=peer-dice-roll npm run build
 
 ### 公開（GitHub Pages）
 
-> リポジトリの変数 `PAGES_DEPLOY_ENABLED` が `true` でない間は、検査とビルドだけをして公開はしない。
+リポジトリが public なら、`main` に push するたびに、GitHub Actions（`.github/workflows/deploy-pages.yml`）が
+リント・テスト・型検査を通してからビルドし、GitHub Pages に公開する（docs/domain/07 の 4.1）。
+private の間とプルリクエストでは、検査とビルドだけをして公開はしない。private から public に変えたときにも動く。
 
-`main` に push すると、GitHub Actions（`.github/workflows/deploy-pages.yml`）がリント・テスト・型検査を通してからビルドし、
-GitHub Pages に公開する（docs/domain/07 の 4.1）。Actions の画面から手で動かすこともできる。プルリクエストでは検査とビルドだけをする。
-
-- 初回だけ、リポジトリの Settings > Pages で、Source を「GitHub Actions」にしておく
-- 公開を始めるときは、Settings > Secrets and variables > Actions > Variables に `PAGES_DEPLOY_ENABLED` を `true` で足す
+- 初回だけ、リポジトリの Settings > Pages で、Source を「GitHub Actions」にする。その前に動いて失敗した分は、Actions の画面から動かし直す
 - `VITE_BASE_PATH`・`VITE_PUBLIC_URL` は Pages の設定から組み立てる（`https://<アカウント>.github.io/<リポジトリ名>/`）。接頭辞は `peer-dice-roll` で固定
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+## ライセンス
 
-テストは `src/**/__tests__/*.spec.ts` に置く（開発用のスクリプトのテストは `scripts/**/__tests__/*.spec.ts`）。
+ソースコードと資料は [MIT License](./LICENSE) です。次の素材は対象外で、それぞれの条件に従います。
 
-```sh
-npm test             # 1回だけ実行
-npm run test:watch   # 変更を監視して実行
-```
+| 素材 | 条件 |
+|---|---|
+| アイコン（`public/favicon.ico`、`public/icons/`） | [Rolling dices](https://game-icons.net/1x1/delapouite/rolling-dices.html)（Delapouite、game-icons.net）を加工したもの。[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 効果音（`src/adapters/sound/impact.bin`） | フリー素材を加工したもの。このアプリの効果音として使うためだけに置いている。**取り出しての利用や再配布はできない** |
 
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+使っているライブラリのライセンスは、アプリの「クレジット」で読めます。

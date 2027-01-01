@@ -348,7 +348,7 @@ src/
 | `base` | Vite の `base` にリポジトリのパスを設定する（環境変数 `VITE_BASE_PATH`） | プロジェクトサイトはサブパスで配信されるため |
 | キャッシュ | 約10分で固定（ヘッダーは設定できない） | 公開直後は新旧の版が混ざり得る。版が違う端末は参加時に拒否して再読み込みを促す（`PROTOCOL_MISMATCH` / `FORMAT_MISMATCH`）。資産のファイル名には Vite がハッシュを付ける |
 | 公開範囲 | 誰でも見られる | 無料プランの GitHub Pages のため |
-| 公開の手順 | GitHub Actions（`.github/workflows/deploy-pages.yml`）。`main` に push するたびに、リント・テスト・型検査を通してからビルドして公開する。`VITE_BASE_PATH`・`VITE_PUBLIC_URL` は Pages の設定から組み立てる。初回だけ、リポジトリの Settings > Pages で Source を「GitHub Actions」にする（[Q-58](./08-open-questions.md)）。効果音を耳で確かめるまで（[Q-56](./08-open-questions.md)）は、リポジトリの変数 `PAGES_DEPLOY_ENABLED` を `true` にせず、検査とビルドだけを動かす | 手でビルドして置くと、テストを通っていない版や、環境変数を間違えた版を公開しかねない |
+| 公開の手順 | GitHub Actions（`.github/workflows/deploy-pages.yml`）。`main` に push するたびに、リント・テスト・型検査を通してからビルドして公開する。`VITE_BASE_PATH`・`VITE_PUBLIC_URL` は Pages の設定から組み立てる。初回だけ、リポジトリの Settings > Pages で Source を「GitHub Actions」にする（[Q-58](./08-open-questions.md)）。リポジトリが private の間は、検査とビルドだけを動かす。public に変えたときにも動かす | 手でビルドして置くと、テストを通っていない版や、環境変数を間違えた版を公開しかねない |
 
 ### 4.2 保存のキーの接頭辞
 
